@@ -15,12 +15,18 @@ namespace Alcax.EditorTools
         const string Dir = Root + "/Art/Models/Foliage";
 
         // material name in the FBX -> texture, alpha cutout, stiffness, leaf flutter, translucency
-        static readonly (string mat, string tex, float cutoff, float stiffness, float flutter, float transl)[] Parts =
+        static readonly (string mat, string tex, float cutoff, float stiffness, float flutter, float transl, float smooth)[] Parts =
         {
-            ("M_Plant_Bark", "T_Plant_Bark_BaseColor", 0f, 1.6f, 0.2f, 0.1f),
-            ("M_Plant_ScrubLeaf", "T_Plant_ScrubLeaf_BaseColor", 0.45f, 1.0f, 1.4f, 0.9f),
-            ("M_Plant_Succulent", "T_Plant_Succulent_BaseColor", 0f, 2.6f, 0.15f, 0.5f),
-            ("M_Plant_Grass", "T_Plant_Grass_BaseColor", 0.4f, 0.55f, 0.8f, 0.7f),
+            ("M_Plant_Bark", "T_Plant_Bark_BaseColor", 0f, 1.6f, 0.2f, 0.1f, 0.2f),
+            ("M_Plant_ScrubLeaf", "T_Plant_ScrubLeaf_BaseColor", 0.45f, 1.0f, 1.4f, 0.9f, 0.2f),
+            ("M_Plant_Succulent", "T_Plant_Succulent_BaseColor", 0f, 2.6f, 0.15f, 0.5f, 0.45f),
+            ("M_Plant_Grass", "T_Plant_Grass_BaseColor", 0.4f, 0.55f, 0.8f, 0.7f, 0.2f),
+            // Room 1202 (Tools/blender/hotel/plants.py): the fig's leaf and stem share a stiffness (it scales the main bend)
+            ("M_Plant_FigLeaf", "T_Plant_FigLeaf_BaseColor", 0.5f, 2.2f, 0.6f, 0.5f, 0.55f),
+            ("M_Plant_FigStem", "T_Plant_FigStem_BaseColor", 0f, 2.2f, 0.1f, 0.05f, 0.25f),
+            ("M_Plant_SnakeLeaf", "T_Plant_SnakeLeaf_BaseColor", 0f, 3.5f, 0.05f, 0.25f, 0.4f),
+            ("M_Plant_TerraceGrass", "T_Plant_TerraceGrass_BaseColor", 0.35f, 0.5f, 1.2f, 0.8f, 0.2f),
+            ("M_Plant_TerraceSucculent", "T_Plant_TerraceSucculent_BaseColor", 0f, 2.6f, 0.1f, 0.4f, 0.45f),
         };
 
         [MenuItem("Alcax/Art/Build Foliage Materials")]
@@ -43,7 +49,7 @@ namespace Alcax.EditorTools
                 m.SetFloat("_Stiffness", p.stiffness);
                 m.SetFloat("_Flutter", p.flutter);
                 m.SetFloat("_TranslucencyStrength", p.transl);
-                m.SetFloat("_Smoothness", p.mat.Contains("Succulent") ? 0.45f : 0.2f);
+                m.SetFloat("_Smoothness", p.smooth);
                 m.enableInstancing = true;
                 EditorUtility.SetDirty(m);
                 mats[p.mat] = m;

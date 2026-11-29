@@ -99,7 +99,8 @@ namespace Alcax.EditorTools
                 float big = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
                 if (big > b.maxSize) w.Add($"{big:F2} m across, larger than {b.maxSize} m for {b.name}: wrong scale? (1 unit = 1 m)");
                 if (big < b.minSize) w.Add($"{big:F3} m across, smaller than {b.minSize} m for {b.name}: wrong scale? (1 unit = 1 m)");
-                if (b.originAtBase && (bounds.min.y < -0.02f || bounds.min.y > 0.02f)) w.Add($"origin is not at the base (lowest point at {bounds.min.y:F2} m)");
+                if (AssetBudgets.Hangs(assetName)) { if (bounds.max.y < -0.02f || bounds.max.y > 0.02f) w.Add($"a hanging fixture's origin should be its ceiling point (highest point at {bounds.max.y:F2} m)"); }
+                else if (b.originAtBase && !AssetBudgets.WallMounted(assetName) && (bounds.min.y < -0.02f || bounds.min.y > 0.02f)) w.Add($"origin is not at the base (lowest point at {bounds.min.y:F2} m)");
             }
             return w;
         }

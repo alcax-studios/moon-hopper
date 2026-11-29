@@ -12,6 +12,7 @@ namespace Alcax.Audio
         AmbientBed, TalkBlip, ShipEngine, TargetClang, DoorOpen, DoorClose,
         RifleShot, BulletFlyby, BodyHit, NpcGrunt, Shout, Radio, DialogueReply,
         VoContact, VoContactConfirm, VoCopy, VoCover, VoEngaging, VoChatter,
+        GlassBreak, CeramicBreak, WoodBreak,
     }
 
     /// <summary>
@@ -74,6 +75,9 @@ namespace Alcax.Audio
             clips[Sfx.CasingTink] = new[] { AudioSynth.CasingTink(0), AudioSynth.CasingTink(1), AudioSynth.CasingTink(2) };
             clips[Sfx.ShellDrop] = new[] { AudioSynth.ShellDrop(0), AudioSynth.ShellDrop(1) };
             clips[Sfx.MagDrop] = new[] { AudioSynth.MagDrop() };
+            clips[Sfx.GlassBreak] = new[] { AudioSynth.GlassBreak(0), AudioSynth.GlassBreak(1) };
+            clips[Sfx.CeramicBreak] = new[] { AudioSynth.CeramicBreak(0), AudioSynth.CeramicBreak(1) };
+            clips[Sfx.WoodBreak] = new[] { AudioSynth.WoodBreak(0), AudioSynth.WoodBreak(1) };
             clips[Sfx.TalkBlip] = new[] { AudioSynth.TalkBlip(0), AudioSynth.TalkBlip(1), AudioSynth.TalkBlip(2) };
             clips[Sfx.ShipEngine] = new[] { AudioSynth.ShipEngine() };
             clips[Sfx.TargetClang] = new[] { AudioSynth.TargetClang(0), AudioSynth.TargetClang(1) };

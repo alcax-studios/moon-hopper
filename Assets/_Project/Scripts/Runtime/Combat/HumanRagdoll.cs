@@ -23,6 +23,33 @@ namespace Alcax.Combat
             return r;
         }
 
+        /// <summary>
+        /// The killing blow throws the whole body, by how hard it hit: a pistol kill drops them (about 1 m/s), a
+        /// shotgun blast up close or a bat lifts them off their feet and back (up to 6 m/s), the chest taking most of
+        /// it so they fold and go over. Heavy and fast, a thrown body breaks what it hits (glass, breakables).
+        /// </summary>
+        void Blowback()
+        {
+            var h = GetComponent<Health>();
+            if (h == null || !h.IsDead) return;
+            var hit = h.LastHit;
+            var dir = hit.Direction; dir.y = Mathf.Max(dir.y, 0f);
+            if (dir.sqrMagnitude < 1e-4f) return;
+            dir.Normalize();
+            float speed = Mathf.Clamp(hit.Amount * Mathf.Max(0.3f, hit.Knockback) / 20f, 0.6f, 6f);
+            var anim = GetComponent<Animator>();
+            var chest = anim.GetBoneTransform(HumanBodyBones.Chest);
+            var head = anim.GetBoneTransform(HumanBodyBones.Head);
+            var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            foreach (var rb in bodies)
+            {
+                var t = rb.transform;
+                // (upper body more than the legs: it folds at the hips and the feet leave the floor last)
+                float k = t == chest || t == head || (chest != null && t.IsChildOf(chest)) ? 1.15f : t == hips ? 1f : 0.75f;
+                rb.linearVelocity += dir * (speed * k) + Vector3.up * (speed * 0.2f * k);
+            }
+        }
+
         void Build(Vector3 hitDir, Vector3 hitPoint, float impulse)
         {
             var anim = GetComponent<Animator>();
@@ -131,6 +158,7 @@ namespace Alcax.Combat
                 hitRb.AddForceAtPosition(hitDir.normalized * impulse, hitPoint, ForceMode.Impulse);
                 hitRb.AddTorque(Random.insideUnitSphere * impulse * 0.05f, ForceMode.Impulse);
             }
+            Blowback();
             StartCoroutine(Settle());
             if (parted.Count > 0) StartCoroutine(Rejoin());
         }

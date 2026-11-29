@@ -20,7 +20,7 @@ import shutil
 import bpy
 
 PROJECT = r"C:\Dev\moon-hopper"
-CLASSES = ["Props", "Weapons", "Architecture", "Environment", "Vehicles", "Characters", "Creatures", "Foliage"]
+CLASSES = ["Props", "Furniture", "Weapons", "Architecture", "Environment", "Vehicles", "Characters", "Creatures", "Foliage"]
 PREFIX = {"Characters": "SK_", "Creatures": "SK_"}
 
 

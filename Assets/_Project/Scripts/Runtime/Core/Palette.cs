@@ -80,6 +80,17 @@ namespace Alcax.Core
         public static readonly Color StMetal = H("#B7BCC2");
         public static readonly Color StMetalLight = H("#E4E6E9");
         public static readonly Color StTechCyan = H("#6FE3FF");
+        // Room 1202 (the hotel studio): oatmeal linen, deep slate velvet, warm white plaster
+        public static readonly Color StLinen = H("#D2C8B8");
+        public static readonly Color StVelvet = H("#3B4448");
+        public static readonly Color StPlaster = H("#F1EEE8");
+        public static readonly Color StLimestone = H("#E4DED3");
+        public static readonly Color StBedding = H("#F3F0EA");
+        public static readonly Color StWarmWhite = H("#FFDDB8");   // 3000 K-ish: hotel interior light
+        public static readonly Color StLampGlow = H("#FFB878");    // a shaded lamp, warmer still
+        public static readonly Color StBrass = H("#B08D57");       // brushed brass (fixtures)
+        public static readonly Color StLampShade = H("#EADFCC");   // a linen lamp shade, lit from inside
+        public static readonly Color StBathTile = H("#CBC6BE");
         public static readonly Color StPanelLight = H("#F2F6FA");
         public static readonly Color StFloorDark = H("#1D2329");
         public static readonly Color StAccentOrange = H("#FF6A2B");

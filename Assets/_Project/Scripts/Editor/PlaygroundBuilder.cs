@@ -312,7 +312,7 @@ namespace Alcax.EditorTools
                     setup = a =>
                     {
                         a.maxHealth = 100f; a.aggression = 0.35f; a.caution = 0.6f; a.discipline = 0.55f; a.patience = 0.5f; a.teamwork = 0.6f; a.skill = 0.45f; a.nerve = 0.45f;
-                        a.walkSpeed = 1.45f; a.runSpeed = 4.1f; a.sprintSpeed = 5.3f;
+                        a.walkSpeed = 1.45f; a.runSpeed = 6.2f; a.sprintSpeed = 7.2f;   // (civilian running speeds: below about 6 m/s the human gait squats and bounces)
                         a.reactionTime = new Vector2(0.25f, 0.42f); a.preferredRangeMin = 7f; a.preferredRangeMax = 20f; a.standoff = 6f;
                         a.weaponName = "Pistol"; a.shotSound = Sfx.Pistol; a.damage = 16f; a.pellets = 1; a.fireInterval = 0.32f; a.magazine = 12; a.reserveRounds = 36; a.coverDiscipline = 0.05f; a.fitness = 1f; a.reloadTime = 1.8f; a.range = 55f;
                         a.spreadBase = 0.9f; a.spreadPerShot = 0.5f; a.spreadMax = 4f; a.spreadRecovery = 5f; a.recoilPerShot = 1.6f; a.burst = new Vector2Int(1, 3); a.noiseRadius = 55f;
@@ -970,6 +970,25 @@ namespace Alcax.EditorTools
         }
 
 /// <summary>The admin tools' spawn catalog (Resources/SpawnCatalog): roster, factions, config, and the spawn menu presets.</summary>
+        /// <summary>Each archetype's human-bodied prefabs (OP_Human&lt;Name&gt;, OP_Human&lt;Name&gt;02, ...), built by
+        /// HumanOperativeAssets: the spawn menu offers only archetypes that have some.</summary>
+        public static void HumanVariants(SpawnCatalog cat)
+        {
+            if (cat == null || cat.roster == null) return;
+            foreach (var e in cat.roster)
+            {
+                if (e == null || e.archetype == null) continue;
+                var found = new List<GameObject>();
+                for (int i = 1; i <= 9; i++)
+                {
+                    var p = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}/OP_Human{e.archetype.displayName}{(i == 1 ? "" : i.ToString("00"))}.prefab");
+                    if (p != null) found.Add(p);
+                }
+                e.variants = found.ToArray();
+            }
+            EditorUtility.SetDirty(cat);
+        }
+
         static void BuildSpawnCatalog(CombatAIConfig config, List<SpawnCatalog.Entry> roster, Faction[] factions)
         {
             const string dirPath = Root + "/Resources";
@@ -983,6 +1002,7 @@ namespace Alcax.EditorTools
             var entries = new List<SpawnCatalog.Entry>();
             foreach (var e in roster) entries.Add(new SpawnCatalog.Entry { archetype = AssetDatabase.LoadAssetAtPath<EnemyArchetype>(AssetDatabase.GetAssetPath(e.archetype)) ?? e.archetype, prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(e.prefab)) ?? e.prefab });
             cat.roster = entries.ToArray();
+            HumanVariants(cat);
             cat.presets = new[]
             {
                 new SpawnCatalog.Preset { label = "Patrol (unaware, 2)", patrol = true },

@@ -118,8 +118,11 @@ namespace Alcax.EditorTools
             AssetDatabase.SaveAssets();
             Debug.Log("[AtriumBuilder] Built " + ScenePath + ". Starting lightmap bake...");
             // Start the bake on the next editor tick: baking right after the save sometimes threw inside the lightmapper.
-            EditorApplication.delayCall += Bake;
+            EditorApplication.delayCall += BakeNightOnBuild ? AtriumLighting.BakeNight : Bake;
         }
+
+        /// <summary>For now the rebuild bakes Night only (testing the interior lights, quick); false: the usual Day bake.</summary>
+        public static bool BakeNightOnBuild = true;
 
         [MenuItem("Alcax/Bake Atrium Lighting")]
         public static void Bake()
@@ -237,6 +240,37 @@ namespace Alcax.EditorTools
             PBR("Bark", AtriumTextures.BarkA, AtriumTextures.BarkN, null, Palette.Neutral, 1f, 0.15f);
             PBR("Hazard", AtriumTextures.Hazard, null, null, Palette.Neutral, 1f, 0.35f);
             PBR("Soil", AtriumTextures.Soil, null, null, Palette.Neutral, 1f, 0.05f);
+            // Room 1202 (scanned, real-world scale; their own meshes so the room bakes at a finer lightmap scale)
+            PBR("HotelFloor", AtriumTextures.HFloorA, AtriumTextures.HFloorN, AtriumTextures.HFloorM, Palette.Neutral, 1f, 0.85f, AtriumTextures.HFloorAO);
+            PBR("HotelOak", AtriumTextures.HOakA, AtriumTextures.HOakN, AtriumTextures.HOakM, Palette.Neutral, 0.8f, 0.8f, AtriumTextures.HOakAO);
+            PBR("HotelLinen", AtriumTextures.HLinenA, AtriumTextures.HLinenN, AtriumTextures.HLinenM, Palette.StLinen, 1f, 0.6f, AtriumTextures.HLinenAO);
+            PBR("HotelVelvet", AtriumTextures.HVelvetA, AtriumTextures.HVelvetN, AtriumTextures.HVelvetM, Palette.StVelvet, 1f, 0.7f, AtriumTextures.HVelvetAO);
+            PBR("HotelStone", AtriumTextures.HStoneA, AtriumTextures.HStoneN, AtriumTextures.HStoneM, Palette.StLimestone, 0.7f, 1f, AtriumTextures.HStoneAO);
+            PBR("HotelTile", AtriumTextures.HTileA, AtriumTextures.HTileN, AtriumTextures.HTileM, Palette.StBathTile, 0.8f, 1f, AtriumTextures.HTileAO);
+            PBR("HotelPlaster", AtriumTextures.HPlasterA, AtriumTextures.HPlasterN, AtriumTextures.HPlasterM, Palette.StPlaster, 0.5f, 0.6f, AtriumTextures.HPlasterAO);
+            PBR("HotelConcrete", AtriumTextures.AndoWallA, AtriumTextures.AndoWallN, AtriumTextures.AndoWallM, Palette.Neutral, 1f, 1f);
+            Flat("HotelCove", Palette.StTechCyan, 0.2f, 0f, Palette.StTechCyan, 3f);   // (room 1202's cove reveals: their own material so its light switch dims only them)
+            // Curtains: heavy opaque linen (blackout), both faces in the mesh. Opaque on purpose: two transparent faces
+            // sort against each other and show the pleats as tubes from some angles
+            var sheer = PBR("HotelSheer", AtriumTextures.HLinenA, AtriumTextures.HLinenN, AtriumTextures.HLinenM, Palette.StBedding, 0.6f, 0.2f);
+            sheer.SetFloat("_Surface", 0f); sheer.SetFloat("_Blend", 0f); sheer.SetFloat("_Cull", 2f);   // (the curtain mesh has both faces)
+            sheer.SetOverrideTag("RenderType", "Opaque"); sheer.renderQueue = -1;
+            sheer.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            sheer.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One); sheer.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero); sheer.SetFloat("_ZWrite", 1f);
+            var sc = Palette.StBedding; sc.a = 1f; sheer.SetColor("_BaseColor", sc);
+            sheer.SetTextureScale("_BaseMap", Vector2.one); EditorUtility.SetDirty(sheer);
+            PBR("HotelBedding", AtriumTextures.HLinenA, AtriumTextures.HLinenN, AtriumTextures.HLinenM, Palette.StBedding, 0.7f, 0.55f, AtriumTextures.HLinenAO);
+            PBR("HotelDarkMetal", AtriumTextures.MetalA, AtriumTextures.MetalN, AtriumTextures.MetalM, Palette.StMetal * 0.4f, 0.4f, 1f);
+            // Furniture stone (counter, table and shelf tops, lamp bases): one honed slab, no block joints. The models' UVs
+            // were laid out for the limestone (1.5 m per repeat); this scan is 2 m
+            var slab = PBR("HotelSlab", AtriumTextures.HSlabA, AtriumTextures.HSlabN, AtriumTextures.HSlabM, Palette.StLimestone, 0.35f, 0.8f, AtriumTextures.HSlabAO);
+            slab.SetTextureScale("_BaseMap", Vector2.one * (1.5f / 2f)); EditorUtility.SetDirty(slab);
+            var brass = PBR("HotelBrass", AtriumTextures.MetalA, AtriumTextures.MetalN, AtriumTextures.MetalM, Palette.StBrass, 0.35f, 0.75f);
+            brass.SetFloat("_Metallic", 1f); EditorUtility.SetDirty(brass);
+            // A linen lamp shade glowing from the bulb inside it (emission carries the glow; the light itself is a Practical)
+            var shade = PBR("HotelLampShade", AtriumTextures.HLinenA, AtriumTextures.HLinenN, AtriumTextures.HLinenM, Palette.StLampShade, 0.5f, 0.3f, AtriumTextures.HLinenAO);
+            shade.SetTextureScale("_BaseMap", Vector2.one * (1f / 0.27f));   // (model UVs are 1 m per repeat for this new slot; the linen scan is 0.27 m)
+            shade.EnableKeyword("_EMISSION"); shade.SetColor("_EmissionColor", Palette.StLampGlow * 0.9f); shade.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(shade);   // (real-time: the lamp switches off, so its glow mustn't bake onto the nightstand; None let URP drop the emission)
             Flat("Seat", Palette.StFabric, 0.15f);
             Flat("Wood", Palette.StWood, 0.35f);
             Flat("WarmLight", Palette.StAccentOrange, 0.2f, 0f, Palette.StAccentOrange, 2.2f);
@@ -319,7 +353,9 @@ namespace Alcax.EditorTools
         // ---------- Geometry helpers ----------
 
         static float TileFor(string mat, float tile) =>
-            mat == "Concrete" || mat == "ConcreteDark" || mat == "Floor" ? AtriumTextures.AndoTile : tile;
+            mat == "Concrete" || mat == "ConcreteDark" || mat == "Floor" || mat == "HotelConcrete" ? AtriumTextures.AndoTile
+            : mat == "HotelFloor" ? 1.7f : mat == "HotelOak" ? 1.83f : mat == "HotelLinen" ? 0.27f : mat == "HotelVelvet" ? 0.28f
+            : mat == "HotelStone" ? 1.5f : mat == "HotelTile" ? 1.9f : mat == "HotelPlaster" ? 1f : tile;   // (the scans' real sizes)
 
         // Static geometry merges once (FlushMeshes); anything added after that would silently never appear
         static bool flushed;
@@ -373,6 +409,11 @@ namespace Alcax.EditorTools
                 var r = go.GetComponent<MeshRenderer>();
                 r.sharedMaterial = mats[kv.Key];
                 if (glass || glow) r.shadowCastingMode = ShadowCastingMode.Off;
+                if (kv.Key.StartsWith("Hotel"))
+                {
+                    // Room 1202 is seen at arm's length: 4x the lightmap density of the station (8 texels/m there)
+                    var so = new SerializedObject(r); so.FindProperty("m_ScaleInLightmap").floatValue = 4f; so.ApplyModifiedPropertiesWithoutUndo();
+                }
                 var flags = StaticEditorFlags.BatchingStatic | StaticEditorFlags.ReflectionProbeStatic;
                 if (!glass) flags |= StaticEditorFlags.ContributeGI;
                 GameObjectUtility.SetStaticEditorFlags(go, flags);
@@ -475,7 +516,12 @@ namespace Alcax.EditorTools
             ls.environmentSampleCount = 128;
             ls.maxBounces = 3;
             ls.ao = true;
-            ls.aoMaxDistance = 1.2f;
+            ls.aoMaxDistance = 0.5f;   // (1.2 m smeared black blotches into every corner up close)
+            // Denoise every term (no denoiser left the bake speckled and blotchy at arm's length)
+            ls.filteringMode = LightingSettings.FilterMode.Advanced;
+            ls.denoiserTypeDirect = LightingSettings.DenoiserType.OpenImage;
+            ls.denoiserTypeIndirect = LightingSettings.DenoiserType.OpenImage;
+            ls.denoiserTypeAO = LightingSettings.DenoiserType.OpenImage;
             ls.directionalityMode = LightmapsMode.CombinedDirectional;
             EditorUtility.SetDirty(ls);
             Lightmapping.lightingSettings = ls;
@@ -1738,7 +1784,7 @@ static readonly List<(Vector3 pos, Vector3 facing)> cafeSeats = new();
             Add("Concrete", new Vector3(LndX0, u - 0.4f, LndZ1), new Vector3(40.3f, LndTop + 0.4f, LndZ1 + 0.4f), 1f);         // north, west of the room door
             Add("Concrete", new Vector3(41.7f, u - 0.4f, LndZ1), new Vector3(LndX1, LndTop + 0.4f, LndZ1 + 0.4f), 1f);         // north, east of it
             Add("Concrete", new Vector3(40.3f, u + 2.6f, LndZ1), new Vector3(41.7f, LndTop + 0.4f, LndZ1 + 0.4f), 1f);          // over the room door
-            Add("ConcreteDark", new Vector3(LndX0 - 0.4f, LndTop, ShZ1), new Vector3(LndX1 + 0.4f, LndTop + 0.4f, LndZ1 + 0.4f), 1f);
+            Add("ConcreteDark", new Vector3(LndX0 - 0.4f, LndTop, ShZ1), new Vector3(LndX1 + 0.4f, LndTop + 0.4f, LndZ1), 1f);   // (ends at the wall: it used to show through the room side, z-fighting the wall face)
             Add("Wood", new Vector3(LndX0 + 0.6f, u + 0.001f, ShZ1 + 1f), new Vector3(LndX1 - 0.6f, u + 0.012f, LndZ1 - 0.6f), 2f, false);
             Add("CeilingLight", new Vector3(39.6f, LndTop - 0.05f, -0.4f), new Vector3(42.4f, LndTop - 0.01f, 1.4f), 1f, false);
             AreaLight(new Vector3(41f, LndTop - 0.07f, 0.5f), new Vector2(2.6f, 1.6f), 3.5f);
@@ -1775,36 +1821,58 @@ static readonly List<(Vector3 pos, Vector3 facing)> cafeSeats = new();
         static void BuildHotelRoom()
         {
             float u = UpY;
+            FoliageAssets.BuildAll();   // (the plants' materials first: building them mid-placement re-imports the models being placed)
+            Readable("Furniture", "SM_HotelTableLamp");   // (breakable: its pieces are cut from its mesh at runtime)
+            Readable("Furniture", "SM_HotelPendant");
             // Shell
-            Add("Floor", new Vector3(RmX0, u - 0.4f, RmZ0), new Vector3(RmX1, u, RmZ1), 2f);
-            Add("Concrete", new Vector3(RmX0 - 0.4f, u - 0.4f, RmZ0 - 0.4f), new Vector3(RmX0, RmTop + 0.4f, RmZ1 + 0.2f), 1f);    // west
-            Add("Concrete", new Vector3(RmX1, u - 0.4f, RmZ0 - 0.4f), new Vector3(RmX1 + 0.4f, RmTop + 0.4f, RmZ1 + 0.2f), 1f);    // east
-            Add("Concrete", new Vector3(RmX0, u - 0.4f, RmZ0 - 0.4f), new Vector3(LndX0, RmTop + 0.4f, RmZ0), 1f);                 // south, west of the landing
-            Add("Concrete", new Vector3(LndX0, LndTop + 0.4f, RmZ0 - 0.4f), new Vector3(RmX1, RmTop + 0.4f, RmZ0), 1f);            // south, above the landing
-            Add("ConcreteDark", new Vector3(RmX0 - 0.4f, RmTop, RmZ0 - 0.4f), new Vector3(RmX1 + 0.4f, RmTop + 0.4f, RmZ1 + 0.2f), 1f);
+            // (Hotel* materials: the room's scanned surfaces at real scale, on their own finely baked meshes)
+            Add("HotelFloor", new Vector3(RmX0, u - 0.4f, RmZ0), new Vector3(RmX1, u, RmZ1), 2f);                                    // wide oak boards
+            Add("HotelConcrete", new Vector3(RmX0 - 0.4f, u - 0.4f, RmZ0 - 0.4f), new Vector3(RmX0, RmTop + 0.4f, RmZ1 + 0.2f), 1f);    // west
+            Add("HotelConcrete", new Vector3(RmX1, u - 0.4f, RmZ0 - 0.4f), new Vector3(RmX1 + 0.4f, RmTop + 0.4f, RmZ1 + 0.2f), 1f);    // east
+            Add("HotelConcrete", new Vector3(RmX0, u - 0.4f, RmZ0 - 0.4f), new Vector3(LndX0, RmTop + 0.4f, RmZ0), 1f);                 // south, west of the landing
+            Add("HotelConcrete", new Vector3(LndX0, LndTop + 0.4f, RmZ0 - 0.4f), new Vector3(RmX1, RmTop + 0.4f, RmZ0), 1f);            // south, above the landing
+            // The ceiling, with openings for the linear vents (their slots are recessed into it)
+            AddWithHoles("HotelPlaster", new Vector3(RmX0 - 0.4f, RmTop, RmZ0 - 0.4f), new Vector3(RmX1 + 0.4f, RmTop + 0.4f, RmZ1 + 0.2f),
+                System.Array.ConvertAll(RoomVents, v => new Rect(v.x - 0.59f, v.y - 0.065f, 1.18f, 0.13f)));
+            // A feature wall behind the living area (south, between the kitchen and the door): oak slats on dark felt
+            Add("HotelVelvet", new Vector3(36.2f, u, RmZ0), new Vector3(40.1f, RmTop - 0.3f, RmZ0 + 0.012f), 1f, false);
+            for (float sx = 36.26f; sx < 40.06f; sx += 0.085f)
+                Add("HotelOak", new Vector3(sx, u + 0.04f, RmZ0 + 0.012f), new Vector3(sx + 0.042f, RmTop - 0.34f, RmZ0 + 0.052f), 1f, false);
+            Add("HotelOak", new Vector3(36.2f, u, RmZ0 + 0.012f), new Vector3(40.1f, u + 0.04f, RmZ0 + 0.062f), 1f, false);   // a plinth under the slats
             // The view: a full glass wall to the north (mullions every 2.6 m, a dark sill and head)
             Add("PipeDark", new Vector3(RmX0, u, RmZ1), new Vector3(RmX1, u + 0.12f, RmZ1 + 0.2f), 1f);
             Add("PipeDark", new Vector3(RmX0, RmTop - 0.14f, RmZ1), new Vector3(RmX1, RmTop, RmZ1 + 0.2f), 1f);
             var glass = Acc(render, "Glass");
             int panes = 6; float pw = (RmX1 - RmX0) / panes;
+            // (pane BalconyPane is the balcony door's opening: its sliding leaf is built with the balcony)
             for (int i = 0; i < panes; i++)
             {
                 float x0 = RmX0 + i * pw, x1 = x0 + pw;
-                glass.Card(new Vector3((x0 + x1) * 0.5f, (u + RmTop) * 0.5f, RmZ1 + 0.1f), Vector3.right * (pw * 0.5f - 0.04f), Vector3.up * ((RmTop - u) * 0.5f - 0.13f));
+                // Each pane its own breakable glass (tempered: three pistol rounds, a shotgun blast, a bat, a body or chair thrown into it)
+                if (i != BalconyPane) BreakableGlass($"Room1202View{i}", new Vector3((x0 + x1) * 0.5f, (u + RmTop) * 0.5f, RmZ1 + 0.1f), new Vector3(pw - 0.08f, RmTop - u - 0.26f, 0.02f), 60f);
                 if (i > 0) Add("PipeDark", new Vector3(x0 - 0.05f, u, RmZ1), new Vector3(x0 + 0.05f, RmTop, RmZ1 + 0.2f), 1f);
             }
-            ArmoredGlass("Room1202View", new Vector3(RmX0, u, RmZ1 + 0.05f), new Vector3(RmX1, RmTop, RmZ1 + 0.15f));
+            _ = glass;
+            float bdx0 = RmX0 + BalconyPane * pw, bdx1 = bdx0 + pw;
+            BuildBalcony(u, bdx0, bdx1);
             // Ceiling: three coffers with cyan cove lines (one over each zone), and a warm perimeter line at the glass
             foreach (var (x0, x1) in new[] { (31.2f, 35.4f), (35.8f, 41.4f), (41.8f, 45.4f) })
             {
-                Add("WhiteCabinet", new Vector3(x0, RmTop - 0.3f, 5f), new Vector3(x1, RmTop - 0.25f, 16.6f), 1f, false);
-                Add("CyanStrip", new Vector3(x0 - 0.03f, RmTop - 0.25f, 5f), new Vector3(x0, RmTop - 0.2f, 16.6f), 1f, false);
-                Add("CyanStrip", new Vector3(x1, RmTop - 0.25f, 5f), new Vector3(x1 + 0.03f, RmTop - 0.2f, 16.6f), 1f, false);
+                // A recessed coffer: plaster beams frame it (0.3 m deep) and the plaster ceiling shows inside, washed by
+                // hidden cove lights along the long edges; a fine cyan reveal glows along the beams' inner bottom edges
+                Add("HotelPlaster", new Vector3(x0 - 0.12f, RmTop - 0.3f, 4.88f), new Vector3(x0, RmTop, 16.72f), 1f, false);
+                Add("HotelPlaster", new Vector3(x1, RmTop - 0.3f, 4.88f), new Vector3(x1 + 0.12f, RmTop, 16.72f), 1f, false);
+                Add("HotelPlaster", new Vector3(x0, RmTop - 0.3f, 4.88f), new Vector3(x1, RmTop, 5f), 1f, false);
+                Add("HotelPlaster", new Vector3(x0, RmTop - 0.3f, 16.6f), new Vector3(x1, RmTop, 16.72f), 1f, false);
+                Add("HotelCove", new Vector3(x0, RmTop - 0.3f, 5f), new Vector3(x0 + 0.015f, RmTop - 0.285f, 16.6f), 1f, false);   // (the room's own: its switch dims it)
+                Add("HotelCove", new Vector3(x1 - 0.015f, RmTop - 0.3f, 5f), new Vector3(x1, RmTop - 0.285f, 16.6f), 1f, false);
+                RoomMain(AreaLight(new Vector3(x0 + 0.1f, RmTop - 0.27f, 10.8f), new Vector2(0.12f, 11.4f), 2.6f, up: true, color: Palette.StWarmWhite));
+                RoomMain(AreaLight(new Vector3(x1 - 0.1f, RmTop - 0.27f, 10.8f), new Vector2(0.12f, 11.4f), 2.6f, up: true, color: Palette.StWarmWhite));
             }
             Add("WarmLight", new Vector3(RmX0, RmTop - 0.2f, RmZ1 - 0.06f), new Vector3(RmX1, RmTop - 0.16f, RmZ1), 1f, false);
             // Lighting
             foreach (var (x, z, w, d, i) in new[] { (33.3f, 9.5f, 3.6f, 5f, 3.5f), (38.6f, 11f, 4.8f, 5f, 3.5f), (43.6f, 13f, 3.2f, 4.5f, 3f), (38.6f, 5.5f, 4.5f, 2.5f, 2.5f) })
-                AreaLight(new Vector3(x, RmTop - 0.32f, z), new Vector2(w, d), i);
+                RoomMain(AreaLight(new Vector3(x, RmTop - 0.32f, z), new Vector2(w, d), i * 0.55f, color: Palette.StWarmWhite));   // (warm and dimmer: it read as an office at night)
 
             // ---- Kitchen (west): a long white run with dark tops, a tall fridge, an island with stools under pendants ----
             Add("WhiteCabinet", new Vector3(RmX0, u, 5.2f), new Vector3(RmX0 + 0.65f, u + 0.88f, 13.4f), 1f);
@@ -1815,60 +1883,101 @@ static readonly List<(Vector3 pos, Vector3 facing)> cafeSeats = new();
             Add("MetalLight", new Vector3(RmX0 + 0.1f, u + 0.93f, 7.6f), new Vector3(RmX0 + 0.6f, u + 0.95f, 8.5f), 1f, false);   // cooktop
             Add("Metal", new Vector3(RmX0 + 0.12f, u + 0.9f, 10.2f), new Vector3(RmX0 + 0.58f, u + 0.94f, 11f), 1f, false);       // sink
             Add("MetalLight", new Vector3(RmX0 + 0.25f, u + 0.93f, 10.55f), new Vector3(RmX0 + 0.3f, u + 1.25f, 10.65f), 1f, false);
+            Add("MetalLight", new Vector3(RmX0 + 0.25f, u + 1.22f, 10.58f), new Vector3(RmX0 + 0.42f, u + 1.25f, 10.62f), 1f, false);   // the spout arm (the tap runs from its end)
             // (the fridge is built as an openable unit in BuildRoomFurniture)
-            Add("WhiteCabinet", new Vector3(32.8f, u, 8f), new Vector3(34.2f, u + 0.9f, 11.6f), 1f);                               // island
-            Add("PipeDark", new Vector3(32.7f, u + 0.9f, 7.9f), new Vector3(34.4f, u + 0.95f, 11.7f), 1f, false);
-            Add("OrangeStrip", new Vector3(34.2f, u + 0.05f, 8.05f), new Vector3(34.22f, u + 0.09f, 11.55f), 1f, false);
-            foreach (float z in new[] { 8.6f, 9.8f, 11f })
+            // Hero models (Tools/blender/hotel/*.py). The FBX turns a model 180 deg: its Blender -Y front faces Unity +Z at
+            // yaw 0, its Blender +X side is at Unity -X. The island (island.py): limestone waterfall top, the seating
+            // overhang on its Blender +X side, so yaw 180 puts it east, toward the stools.
+            const float isX = 33.5f, isZ = 9.8f;
+            var island = HeroModel("Furniture", "SM_HotelIsland", new Vector3(isX, u, isZ), 180f);
+            if (island != null) { var c = island.AddComponent<BoxCollider>(); c.center = new Vector3(0f, 0.46f, 0f); c.size = new Vector3(1.4f, 0.92f, 3.6f); }
+            foreach (float z in new[] { isZ - 1f, isZ, isZ + 1f })
             {
-                Add("PipeDark", new Vector3(34.6f, u, z - 0.03f), new Vector3(34.66f, u + 0.7f, z + 0.03f), 1f, false);
-                Add("Seat", new Vector3(34.4f, u + 0.7f, z - 0.2f), new Vector3(34.86f, u + 0.76f, z + 0.2f), 1f, false);
-                Add("PanelLight", new Vector3(33.4f, u + 2.1f, z - 0.12f), new Vector3(33.64f, u + 2.22f, z + 0.12f), 1f, false);   // pendant
-                Add("Cable", new Vector3(33.51f, u + 2.22f, z - 0.01f), new Vector3(33.53f, RmTop - 0.3f, z + 0.01f), 1f, false);
+                // Bar stools (front -Y in Blender, so yaw -90 faces the island to the west), tucked under the overhang
+                var stool = HeroModel("Furniture", "SM_HotelBarStool", new Vector3(isX + 0.8f, u, z), -90f, movable: true);
+                if (stool != null) { var c = stool.AddComponent<BoxCollider>(); c.center = new Vector3(0f, 0.33f, 0f); c.size = new Vector3(0.44f, 0.66f, 0.42f); Movable(stool, 7f, "STOOL"); }   // (pushed, dragged, knocked over)
+                // Pendants (lights.py): hung from the coffer's ceiling; the warm spot sits just under the opal diffuser
+                // a pendulum on its cable: swings when hit or bumped; its light rides with it (real time) on the main switch
+                var pendant = HeroModel("Furniture", "SM_HotelPendant", new Vector3(isX, RmTop, z), 0f, movable: true);
+                if (pendant != null) { pendant.AddComponent<Alcax.Ambient.HangingFixture>(); Breakable(pendant, Alcax.Combat.Breakable.Kind.Glass, 3f, 7f, 7, "WarmLight"); }   // (its opal glass breaks: the light dies, it keeps hanging)
+                var pl = Practical("Pendant", new Vector3(isX, RmTop - 1.745f, z), Palette.StWarmWhite, 2.2f, 4f, 100f, baked: false, parent: pendant != null ? pendant.transform : null);   // (a soft pool on the island top)
+                RoomMain(pl, pendant != null ? pendant.GetComponentsInChildren<Renderer>() : null);
             }
 
             // ---- Living (center): an L sofa turned to the view, a low table, a dark rug, a holo table glowing cyan ----
-            Add("MenuBoard", new Vector3(35.6f, u + 0.001f, 9.2f), new Vector3(41.2f, u + 0.012f, 14.2f), 1f, false);
-            Add("Seat", new Vector3(36f, u, 9.4f), new Vector3(40.2f, u + 0.42f, 10.3f), 1f);
-            Add("Seat", new Vector3(36f, u + 0.42f, 9.4f), new Vector3(40.2f, u + 0.85f, 9.65f), 1f, false);
-            Add("Seat", new Vector3(40.2f, u, 9.4f), new Vector3(41.1f, u + 0.42f, 12.4f), 1f);
-            Add("Seat", new Vector3(40.85f, u + 0.42f, 9.4f), new Vector3(41.1f, u + 0.85f, 12.4f), 1f, false);
-            Add("WarmLight", new Vector3(36f, u + 0.02f, 10.3f), new Vector3(41.1f, u + 0.05f, 10.33f), 1f, false);
-            Add("Wood", new Vector3(37f, u, 11f), new Vector3(39.4f, u + 0.36f, 12.2f), 1f);
+            // (the rug is a model now: BuildRoomExtras)
+            // The L sofa (sofa.py): the main run faces the view (north) with its back at z 9.4; the model's return section
+            // lands on the west end (x 36-36.95, running north to z 12.4), facing east, closing the living area toward
+            // the kitchen. Its origin is the main run's centre.
+            var sofa = HeroModel("Furniture", "SM_HotelSofa", new Vector3(38.55f, u, 9.875f), 0f);
+            if (sofa != null)
+            {
+                foreach (var (center, size) in new[] {
+                    (new Vector3(0f, 0.22f, 0f), new Vector3(5.1f, 0.44f, 0.95f)),          // main run seat
+                    (new Vector3(0f, 0.42f, -0.4f), new Vector3(5.1f, 0.84f, 0.15f)),       // main run back
+                    (new Vector3(-2.075f, 0.22f, 1.5f), new Vector3(0.95f, 0.44f, 2.05f)),  // return seat
+                    (new Vector3(-2.475f, 0.42f, 1.5f), new Vector3(0.15f, 0.84f, 2.05f)) })   // return back
+                { var c = sofa.AddComponent<BoxCollider>(); c.center = center; c.size = size; }
+            }
+            // The coffee table (tables.py): limestone slab on a reeded oak plinth, clear of the return
+            var table = HeroModel("Furniture", "SM_HotelCoffeeTable", new Vector3(38.95f, u, 11.6f), 0f);
+            if (table != null) { var c = table.AddComponent<BoxCollider>(); c.center = new Vector3(0f, 0.18f, 0f); c.size = new Vector3(2.4f, 0.36f, 1.2f); }
             Add("PipeDark", new Vector3(36.2f, u, 13f), new Vector3(37.2f, u + 0.75f, 14f), 1f);
             Add("CyanStrip", new Vector3(36.3f, u + 0.75f, 13.1f), new Vector3(37.1f, u + 0.78f, 13.9f), 1f, false);
             foreach (float x in new[] { 37.2f, 38.4f, 39.6f }) lobbySeats.Add((new Vector3(x, u, 9.95f), Vector3.forward));   // (used only for the room's own seat points)
 
             // ---- Sleeping (east): a low floating bed against an upholstered wall, nightstands with lamps ----
-            Add("PipeDark", new Vector3(43.5f, u + 0.08f, 12.2f), new Vector3(45.9f, u + 0.32f, 14.6f), 1f);
-            Add("Hazard", new Vector3(43.5f, u + 0.02f, 12.25f), new Vector3(43.52f, u + 0.07f, 14.55f), 1f, false);
-            Add("WhiteCabinet", new Vector3(43.6f, u + 0.32f, 12.3f), new Vector3(45.85f, u + 0.58f, 14.5f), 1f);
-            Add("Seat", new Vector3(43.6f, u + 0.58f, 12.3f), new Vector3(44.6f, u + 0.62f, 14.5f), 1f, false);   // a folded throw
-            Add("WhiteCabinet", new Vector3(45.3f, u + 0.58f, 12.5f), new Vector3(45.75f, u + 0.75f, 13.3f), 1f, false);
-            Add("WhiteCabinet", new Vector3(45.3f, u + 0.58f, 13.5f), new Vector3(45.75f, u + 0.75f, 14.3f), 1f, false);
-            Add("Seat", new Vector3(RmX1 - 0.1f, u + 0.35f, 11.8f), new Vector3(RmX1, u + 1.6f, 15f), 1f, false);
+            // The bed: the hero model (Tools/blender/hotel/bed.py: upholstered frame, channel-tufted headboard, bedding
+            // shaped by cloth simulation). Its head is at the model's -X, so it turns 180 to face the east wall; the
+            // headboard stands just in front of the upholstered wall panel.
+            var bedModel = HeroModel("Furniture", "SM_HotelBed", new Vector3(45.88f - 1.22f, u, 13.4f), 180f);
+            if (bedModel != null)
+            {
+                var bcol = bedModel.AddComponent<BoxCollider>();   // (walk into it, lie items on it; the sleep trigger is separate)
+                bcol.center = new Vector3(0f, 0.25f, 0f); bcol.size = new Vector3(2.2f, 0.5f, 2.0f);
+            }
+            Add("HotelLinen", new Vector3(RmX1 - 0.1f, u + 0.35f, 11.8f), new Vector3(RmX1, u + 1.6f, 15f), 1f, false);   // upholstered headboard wall
             Add("CyanStrip", new Vector3(RmX1 - 0.12f, u + 1.6f, 11.8f), new Vector3(RmX1 - 0.1f, u + 1.64f, 15f), 1f, false);
             foreach (float z in new[] { 11.4f, 14.9f })
             {
-                Add("Metal", new Vector3(45.2f, u, z - 0.3f), new Vector3(45.9f, u + 0.5f, z + 0.3f), 1f);
-                Add("PanelLight", new Vector3(45.45f, u + 0.5f, z - 0.08f), new Vector3(45.65f, u + 0.75f, z + 0.08f), 1f, false);
+                // Nightstands (tables.py; drawer front -Y in Blender, so yaw -90 faces it into the room), back to the
+                // wall panel; a table lamp (lights.py) on each, its point light at the bulb. The lamp casts no shadow
+                // (its own closed bulb and shade would block its light)
+                var ns = HeroModel("Furniture", "SM_HotelNightstand", new Vector3(45.6f, u, z), -90f);
+                if (ns != null) { var c = ns.AddComponent<BoxCollider>(); c.center = new Vector3(0f, 0.25f, 0f); c.size = new Vector3(0.7f, 0.5f, 0.55f); }
+                var lamp = HeroModel("Furniture", "SM_HotelTableLamp", new Vector3(45.6f, u + 0.5f, z), -90f, movable: true);
+                if (lamp != null) foreach (var r in lamp.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                var ll = Practical("BedsideLamp", new Vector3(45.6f, u + 0.5f + 0.402f, z), Palette.StLampGlow, 1.4f, 3.2f, baked: false, parent: lamp != null ? lamp.transform : null);
+                if (lamp != null)
+                {
+                    // its own switch (E), a light that follows it if it's knocked over or carried
+                    var lc = lamp.AddComponent<CapsuleCollider>(); lc.center = new Vector3(0f, 0.26f, 0f); lc.radius = 0.16f; lc.height = 0.52f;
+                    Movable(lamp, 3f, "LAMP");
+                    Breakable(lamp, Alcax.Combat.Breakable.Kind.Ceramic, 7f, 4f, 9);   // (a pistol round or a fall off the nightstand)
+                    var sw = lamp.AddComponent<Alcax.Items.LampSwitch>();
+                    SetRef(sw, "lampLight", ll);
+                    SetRefArray(sw, "glow", System.Array.ConvertAll(lamp.GetComponentsInChildren<MeshRenderer>(), r => (Object)r));
+                }
             }
 
             // ---- Bathroom (south-east corner): the one room with a door ----
             const float bx0 = 42.4f, bz1 = 8.8f;
-            Add("Concrete", new Vector3(bx0, u, RmZ0), new Vector3(bx0 + 0.2f, RmTop, bz1), 1f);                                  // west partition
-            Add("Concrete", new Vector3(bx0, u, bz1 - 0.2f), new Vector3(43.25f, RmTop, bz1), 1f);                                 // north partition, west of the door
-            Add("Concrete", new Vector3(44.75f, u, bz1 - 0.2f), new Vector3(RmX1, RmTop, bz1), 1f);                                // east of it
-            Add("Concrete", new Vector3(43.25f, u + 2.4f, bz1 - 0.2f), new Vector3(44.75f, RmTop, bz1), 1f);                         // over the door
-            Add("WhiteCabinet", new Vector3(bx0 + 0.2f, u, RmZ0), new Vector3(bx0 + 0.25f, u + 2.3f, bz1 - 0.2f), 1f, false);
-            Add("WhiteCabinet", new Vector3(bx0 + 0.2f, u, RmZ0), new Vector3(RmX1, u + 2.3f, RmZ0 + 0.05f), 1f, false);
-            Add("WhiteCabinet", new Vector3(RmX1 - 0.05f, u, RmZ0), new Vector3(RmX1, u + 2.3f, bz1 - 0.2f), 1f, false);
+            Add("HotelConcrete", new Vector3(bx0, u, RmZ0), new Vector3(bx0 + 0.2f, RmTop, bz1), 1f);                                  // west partition
+            Add("HotelConcrete", new Vector3(bx0, u, bz1 - 0.2f), new Vector3(43.25f, RmTop, bz1), 1f);                                 // north partition, west of the door
+            Add("HotelConcrete", new Vector3(44.75f, u, bz1 - 0.2f), new Vector3(RmX1, RmTop, bz1), 1f);                                // east of it
+            Add("HotelConcrete", new Vector3(43.25f, u + 2.4f, bz1 - 0.2f), new Vector3(44.75f, RmTop, bz1), 1f);                         // over the door
+            Add("HotelStone", new Vector3(bx0 + 0.2f, u, RmZ0), new Vector3(bx0 + 0.25f, u + 2.3f, bz1 - 0.2f), 1f, false);
+            Add("HotelStone", new Vector3(bx0 + 0.2f, u, RmZ0), new Vector3(RmX1, u + 2.3f, RmZ0 + 0.05f), 1f, false);
+            Add("HotelStone", new Vector3(RmX1 - 0.05f, u, RmZ0), new Vector3(RmX1, u + 2.3f, bz1 - 0.2f), 1f, false);
+            Add("HotelTile", new Vector3(bx0 + 0.2f, u, RmZ0), new Vector3(RmX1, u + 0.004f, bz1 - 0.2f), 1f, false);   // the bathroom floor
             // Walk-in shower (glass screen, a dark tray), vanity with a mirror, toilet
             Add("PipeDark", new Vector3(44.6f, u + 0.001f, RmZ0 + 0.05f), new Vector3(RmX1 - 0.05f, u + 0.03f, 5.4f), 1f, false);
             glass.Card(new Vector3(44.6f, u + 1.05f, 4.5f), Vector3.forward * 0.85f, Vector3.up * 1.0f);
             Add("MetalLight", new Vector3(45.6f, u + 2.0f, 4.4f), new Vector3(45.8f, u + 2.05f, 4.6f), 1f, false);
-            Add("WhiteCabinet", new Vector3(bx0 + 0.25f, u, 5.9f), new Vector3(bx0 + 0.85f, u + 0.85f, 7.7f), 1f);
+            Add("HotelOak", new Vector3(bx0 + 0.25f, u, 5.9f), new Vector3(bx0 + 0.85f, u + 0.85f, 7.7f), 1f);   // vanity
             Add("PipeDark", new Vector3(bx0 + 0.35f, u + 0.85f, 6.4f), new Vector3(bx0 + 0.75f, u + 0.88f, 7.2f), 1f, false);
+            Add("MetalLight", new Vector3(bx0 + 0.28f, u + 0.88f, 6.78f), new Vector3(bx0 + 0.32f, u + 1.1f, 6.82f), 1f, false);   // a basin tap
+            Add("MetalLight", new Vector3(bx0 + 0.28f, u + 1.07f, 6.785f), new Vector3(bx0 + 0.47f, u + 1.1f, 6.815f), 1f, false);
             Add("Glass", new Vector3(bx0 + 0.26f, u + 1.1f, 5.95f), new Vector3(bx0 + 0.28f, u + 2.0f, 7.65f), 1f, false);
             Add("PanelLight", new Vector3(bx0 + 0.26f, u + 2.05f, 5.95f), new Vector3(bx0 + 0.32f, u + 2.1f, 7.65f), 1f, false);
             Add("WhiteCabinet", new Vector3(RmX1 - 0.75f, u, 6.4f), new Vector3(RmX1 - 0.05f, u + 0.42f, 6.95f), 1f);
@@ -1879,6 +1988,7 @@ static readonly List<(Vector3 pos, Vector3 facing)> cafeSeats = new();
             SetRefArray(bathDoor, "leaves", new Object[] { bl.transform });
             SetVectorArray(bathDoor, "openOffsets", new[] { new Vector3(1.3f, 0f, 0f) });
 
+            BuildRoomExtras(u);
             WingProbe(new Vector3((RmX0 + RmX1) * 0.5f, u + 1.9f, (RmZ0 + RmZ1) * 0.5f), new Vector3(RmX1 - RmX0, RmTop - u, RmZ1 - RmZ0));
         }
 
@@ -2303,7 +2413,7 @@ var hotelHall = Zone("HotelHall", new Vector3(HX + WallT, MezzY - 0.5f, HtlDoorZ
         }
 
         /// <summary>A breakable pane with its own renderer (so it can shatter) and a NavMesh obstacle that opens when it does.</summary>
-        static void BreakableGlass(string name, Vector3 center, Vector3 size)
+        static void BreakableGlass(string name, Vector3 center, Vector3 size, float health = 0f)
         {
             var go = Prim(PrimitiveType.Cube, "Glass_" + name, root, center, size, Vector3.zero, mats["Glass"], true);
             go.layer = Alcax.Combat.GlassPane.Layer;
@@ -2311,6 +2421,7 @@ var hotelHall = Zone("HotelHall", new Vector3(HX + WallT, MezzY - 0.5f, HtlDoorZ
             var pane = go.AddComponent<Alcax.Combat.GlassPane>();
             SetEnum(pane, "kind", 1);
             SetRef(pane, "visual", go.GetComponent<Renderer>());
+            if (health > 0f) SetFloat(pane, "health", health);
             var mod = go.AddComponent<Unity.AI.Navigation.NavMeshModifier>();
             mod.ignoreFromBuild = true;
             var ob = go.AddComponent<UnityEngine.AI.NavMeshObstacle>();
@@ -2402,10 +2513,10 @@ BuildRoomFurniture(items);
             Bin(items, new Vector3(-29.9f, 0f, -33.9f));
         }
 
-        static void Loose(Transform parent, string id, Vector3 pos, float yaw, string owner = null, bool stationProperty = false)
+        static GameObject Loose(Transform parent, string id, Vector3 pos, float yaw, string owner = null, bool stationProperty = false, bool withPad = true)
         {
             var def = AssetDatabase.LoadAssetAtPath<Alcax.Items.ItemDefinition>($"{Root}/Data/Items/IT_{id}.asset");
-            if (def == null || def.worldModel == null) { Debug.LogWarning($"[AtriumBuilder] no item {id} (run Alcax > Rebuild Item Assets)"); return; }
+            if (def == null || def.worldModel == null) { Debug.LogWarning($"[AtriumBuilder] no item {id} (run Alcax > Rebuild Item Assets)"); return null; }
             var go = new GameObject("Item_" + id);
             go.transform.SetParent(parent, false);
             go.transform.SetPositionAndRotation(pos + Vector3.up * 0.005f, Quaternion.Euler(0f, yaw, 0f));
@@ -2421,7 +2532,10 @@ BuildRoomFurniture(items);
             rb.mass = Mathf.Max(0.05f, def.mass);
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            if (id == "mug") Breakable(go, Alcax.Combat.Breakable.Kind.Ceramic, 2f, 3.5f, 6);   // (knocked off a table, it smashes)
+            if (id == "water") Breakable(go, Alcax.Combat.Breakable.Kind.Glass, 1.5f, 4f, 6);   // (a glass bottle)
 go.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
+            if (!withPad) return go;
             // Counter and bed tops are often a thin visual slab above the collision: give the item a pad at the height
             // it was placed so it rests on what you see (knocked off, it falls as usual)
             var bounds = go.GetComponent<BoxCollider>().bounds;
@@ -2432,6 +2546,7 @@ go.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
             var pc = pad.AddComponent<BoxCollider>();
             pc.size = new Vector3(bounds.size.x + 0.04f, 0.02f, bounds.size.z + 0.04f);
             pad.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
+            return go;
         }
 
         /// <summary>A container. Owner "*" means station property (nobody's in particular, still theft).</summary>
@@ -2510,13 +2625,13 @@ go.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
             FixedContainer(parent, "Medical cabinet", "medical", "*", new Vector3(4.2f, 1.65f, AZ0 + 0.18f), new Vector3(1.6f, 1.3f, 0.36f));
 
 // Taps: the kitchen sink and the bathroom basin
-            Sink(parent, new Vector3(RmX0 + 0.35f, u + 0.95f, 10.6f));
-            Sink(parent, new Vector3(42.4f + 0.55f, u + 0.9f, 6.8f));
+            Sink(parent, new Vector3(RmX0 + 0.35f, u + 0.95f, 10.6f), new Vector3(RmX0 + 0.40f, u + 1.215f, 10.6f), 0.295f);
+            Sink(parent, new Vector3(42.4f + 0.55f, u + 0.9f, 6.8f), new Vector3(42.4f + 0.455f, u + 1.065f, 6.8f), 0.185f);
             FixedContainer(parent, "Vanity", "vanity", null, new Vector3(42.4f + 0.55f, u + 0.42f, 6.8f), new Vector3(0.62f, 0.84f, 1.82f));
 
 // A wall safe (a real door, real things inside) and a locked nightstand: both open with the safe key on the bed
             BuildSafe(parent, new Vector3(45.55f, u, 9.9f));
-            Loose(parent, "safe_key", new Vector3(44.2f, u + 0.62f, 13.1f), 35f);
+            Loose(parent, "safe_key", new Vector3(44.2f, u + 0.56f, 13.1f), 35f);   // (falls onto the duvet)
             foreach (var lc in parent.GetComponentsInChildren<Alcax.Items.LootContainer>())
                 if (lc.Title == "Nightstand" && lc.transform.position.z > 14f)
                 {
@@ -2578,24 +2693,32 @@ go.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
             for (int i = 0; i < units; i++)
             {
                 float a0 = kz0 + i * uw + gap * 0.5f, b0 = kz0 + (i + 1) * uw - gap * 0.5f, mid = (a0 + b0) * 0.5f;
-                Add("Wood", new Vector3(fx, u + 0.70f, a0), new Vector3(fx + proud, u + 0.84f, b0), 1f, false);
-                Add("Wood", new Vector3(fx, u + 0.10f, a0), new Vector3(fx + proud, u + 0.67f, mid - gap * 0.5f), 1f, false);
-                Add("Wood", new Vector3(fx, u + 0.10f, mid + gap * 0.5f), new Vector3(fx + proud, u + 0.67f, b0), 1f, false);
+                Add("HotelOak", new Vector3(fx, u + 0.70f, a0), new Vector3(fx + proud, u + 0.84f, b0), 1f, false);
+                Add("HotelOak", new Vector3(fx, u + 0.10f, a0), new Vector3(fx + proud, u + 0.67f, mid - gap * 0.5f), 1f, false);
+                Add("HotelOak", new Vector3(fx, u + 0.10f, mid + gap * 0.5f), new Vector3(fx + proud, u + 0.67f, b0), 1f, false);
                 Add("MetalLight", new Vector3(fx + proud, u + 0.755f, mid - 0.16f), new Vector3(fx + proud + 0.02f, u + 0.775f, mid + 0.16f), 1f, false);
                 Add("MetalLight", new Vector3(fx + proud, u + 0.38f, mid - 0.07f), new Vector3(fx + proud + 0.02f, u + 0.6f, mid - 0.05f), 1f, false);
                 Add("MetalLight", new Vector3(fx + proud, u + 0.38f, mid + 0.05f), new Vector3(fx + proud + 0.02f, u + 0.6f, mid + 0.07f), 1f, false);
-                Add("Wood", new Vector3(ux, u + 1.58f, a0), new Vector3(ux + proud, u + 2.38f, b0), 1f, false);
+                Add("HotelOak", new Vector3(ux, u + 1.58f, a0), new Vector3(ux + proud, u + 2.38f, b0), 1f, false);
                 Add("MetalLight", new Vector3(ux + proud, u + 1.61f, mid - 0.22f), new Vector3(ux + proud + 0.02f, u + 1.63f, mid + 0.22f), 1f, false);
             }
             Add("PipeDark", new Vector3(RmX0 + 0.58f, u, kz0), new Vector3(RmX0 + 0.64f, u + 0.08f, kz1), 1f, false);
         }
 
-        static void Sink(Transform parent, Vector3 at)
+        /// <summary>A tap: E turns it on (you drink) and off; the water runs from the spout into the basin.</summary>
+        static void Sink(Transform parent, Vector3 at, Vector3? spout = null, float fall = 0.28f)
         {
             var go = new GameObject("Sink");
             go.transform.SetParent(parent, false);
             go.transform.position = at;
-            go.AddComponent<Alcax.Items.Sink>();
+            var sink = go.AddComponent<Alcax.Items.Sink>();
+            if (spout == null) return;
+            var tg = new GameObject("TapWater");
+            tg.transform.SetParent(go.transform, false);
+            tg.transform.position = spout.Value;
+            var tap = tg.AddComponent<Alcax.FX.TapWater>();
+            SetFloat(tap, "fall", fall);
+            SetRef(sink, "tap", tap);
         }
 
         static void Locker(Transform parent, string title, string table, string owner, Vector3 pos, float yaw)
@@ -2752,18 +2875,380 @@ go.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
             AssetDatabase.SaveAssets();
         }
 
-        static void AreaLight(Vector3 pos, Vector2 size, float intensity)
+        // ---------- Room 1202: balcony, curtains, switches, fixtures, decor (golden test 2a) ----------
+
+        const int BalconyPane = 3;                     // the glass wall pane that is the balcony door
+        // Linear ceiling vents (x, z): in the living coffer behind the sofa and the kitchen coffer past the island
+        static readonly Vector2[] RoomVents = { new Vector2(38.6f, 6.4f), new Vector2(33.3f, 14.6f) };
+
+        /// <summary>A box with rectangular openings through it (x-z rects, e.g. vents in a ceiling slab): split into cells around them.</summary>
+        static void AddWithHoles(string mat, Vector3 min, Vector3 max, Rect[] holes)
+        {
+            var xs = new List<float> { min.x, max.x }; var zs = new List<float> { min.z, max.z };
+            foreach (var h in holes) { xs.Add(h.xMin); xs.Add(h.xMax); zs.Add(h.yMin); zs.Add(h.yMax); }
+            xs.Sort(); zs.Sort();
+            for (int i = 0; i + 1 < xs.Count; i++)
+                for (int k = 0; k + 1 < zs.Count; k++)
+                {
+                    float x0 = xs[i], x1 = xs[i + 1], z0 = zs[k], z1 = zs[k + 1];
+                    if (x1 - x0 < 1e-4f || z1 - z0 < 1e-4f) continue;
+                    var c = new Vector2((x0 + x1) * 0.5f, (z0 + z1) * 0.5f);
+                    bool inHole = false;
+                    foreach (var h in holes) if (h.Contains(c)) inHole = true;
+                    if (!inHole) Add(mat, new Vector3(x0, min.y, z0), new Vector3(x1, max.y, z1), 1f);
+                }
+        }
+
+        /// <summary>Put a light (and the fixture parts that glow with it) on the room's main switch.</summary>
+        static void RoomMain(Light l, Renderer[] glow = null)
+        {
+            if (l == null) return;
+            var s = l.gameObject.AddComponent<Alcax.FX.SwitchableLight>();
+            s.group = "Room1202";
+            if (glow != null) s.glow = glow;
+        }
+
+        static GameObject WithBox(GameObject go, Vector3 center, Vector3 size)
+        {
+            if (go == null) return null;
+            var c = go.AddComponent<BoxCollider>(); c.center = center; c.size = size;
+            return go;
+        }
+
+        /// <summary>
+        /// The balcony outside the glass wall: a cantilevered deck with a glass railing, a sliding glass door in the
+        /// wall (E: it stays where you leave it; open, the air comes in and moves the curtains), the sheer curtains on
+        /// their rail inside, a pair of lounge chairs and a side table, a planter of grasses along the rail.
+        /// </summary>
+        static void BuildBalcony(float u, float dx0, float dx1)
+        {
+            float bx0 = dx0 - 1.6f, bx1 = dx1 + 1.6f, bz0 = RmZ1 + 0.2f, bz1 = RmZ1 + 2.1f;
+            Add("Concrete", new Vector3(bx0, u - 0.35f, RmZ1), new Vector3(bx1, u - 0.02f, bz1), 1f);          // the slab
+            Add("HotelFloor", new Vector3(bx0, u - 0.02f, bz0), new Vector3(bx1, u, bz1), 1f);                  // decking
+            // Glass railing (front and sides) with a dark top rail and posts; the glass is the barrier
+            Add("Glass", new Vector3(bx0, u, bz1 - 0.06f), new Vector3(bx1, u + 1.0f, bz1 - 0.04f), 1f);
+            Add("Glass", new Vector3(bx0, u, bz0), new Vector3(bx0 + 0.02f, u + 1.0f, bz1), 1f);
+            Add("Glass", new Vector3(bx1 - 0.02f, u, bz0), new Vector3(bx1, u + 1.0f, bz1), 1f);
+            Add("PipeDark", new Vector3(bx0, u + 1.0f, bz1 - 0.08f), new Vector3(bx1, u + 1.06f, bz1 - 0.02f), 1f);
+            Add("PipeDark", new Vector3(bx0, u + 1.0f, bz0), new Vector3(bx0 + 0.06f, u + 1.06f, bz1), 1f);
+            Add("PipeDark", new Vector3(bx1 - 0.06f, u + 1.0f, bz0), new Vector3(bx1, u + 1.06f, bz1), 1f);
+            for (int i = 0; i <= 4; i++)
+            {
+                float x = Mathf.Min(bx0 + i * (bx1 - bx0) / 4f, bx1 - 0.04f);
+                Add("PipeDark", new Vector3(x, u, bz1 - 0.08f), new Vector3(x + 0.04f, u + 1.0f, bz1 - 0.02f), 1f, false);
+            }
+
+            // The sliding door: a framed glass leaf just outside the wall line, gliding east over the next pane
+            float pw = dx1 - dx0, h = RmTop - u - 0.14f;
+            var doorGo = new GameObject("BalconyDoor");
+            doorGo.transform.SetParent(root, false);
+            doorGo.transform.position = new Vector3((dx0 + dx1) * 0.5f, u + 0.12f, RmZ1 + 0.26f);
+            var leaf = new GameObject("Leaf").transform; leaf.SetParent(doorGo.transform, false);
+            Prim(PrimitiveType.Cube, "Glass", leaf, new Vector3(0f, h * 0.5f, 0f), new Vector3(pw - 0.1f, h - 0.1f, 0.02f), Vector3.zero, mats["Glass"], true, false);
+            var frame = new[] {
+                (new Vector3(-(pw * 0.5f - 0.03f), h * 0.5f, 0f), new Vector3(0.06f, h, 0.06f)),
+                (new Vector3(pw * 0.5f - 0.03f, h * 0.5f, 0f), new Vector3(0.06f, h, 0.06f)),
+                (new Vector3(0f, 0.03f, 0f), new Vector3(pw, 0.06f, 0.06f)),
+                (new Vector3(0f, h - 0.03f, 0f), new Vector3(pw, 0.06f, 0.06f)) };
+            foreach (var (pos, size) in frame) Prim(PrimitiveType.Cube, "Frame", leaf, pos, size, Vector3.zero, mats["PipeDark"], false);
+            Prim(PrimitiveType.Cube, "Handle", leaf, new Vector3(-(pw * 0.5f - 0.1f), 1.0f, -0.05f), new Vector3(0.025f, 0.35f, 0.025f), Vector3.zero, mats["MetalLight"], false);
+            var door = doorGo.AddComponent<Alcax.Items.SlidingDoor>();
+            SetRef(door, "leaf", leaf);
+            var dso = new SerializedObject(door); dso.FindProperty("openOffset").vector3Value = new Vector3(pw - 0.12f, 0f, 0f); dso.ApplyModifiedPropertiesWithoutUndo();
+            SetFloat(door, "reach", 2.6f);
+
+            // Curtains on a rail along the whole glass wall: two panels, each half the wall, meeting in the middle when
+            // closed (a full blackout), drawn to the ends by hand (the hooks slide); moved by the door's air and by bodies
+            float cr0 = RmX0 + 0.05f, cr1 = RmX1 - 0.05f, crMid = (cr0 + cr1) * 0.5f, half = (cr1 - cr0) * 0.5f;
+            Add("PipeDark", new Vector3(cr0, RmTop - 0.37f, RmZ1 - 0.31f), new Vector3(cr1, RmTop - 0.34f, RmZ1 - 0.28f), 1f, false);
+            foreach (float cx in new[] { cr0 + half * 0.5f + 0.04f, cr1 - half * 0.5f - 0.04f })
+            {
+                var cg = new GameObject("Curtain", typeof(MeshFilter), typeof(MeshRenderer));
+                cg.transform.SetParent(root, false);
+                cg.transform.position = new Vector3(cx, RmTop - 0.36f, RmZ1 - 0.29f);
+                cg.GetComponent<MeshRenderer>().sharedMaterial = mats["HotelSheer"];
+                var cc = cg.AddComponent<Alcax.FX.CurtainCloth>();
+                SetFloat(cc, "width", half + 0.08f);   // (a little overlap in the middle: no light line)
+                SetFloat(cc, "height", RmTop - 0.36f - (u + 0.03f));
+                SetInt(cc, "columns", Mathf.RoundToInt((half + 0.08f) / 0.1f));
+                SetInt(cc, "rows", 30);
+                SetRef(cc, "door", door);
+                // Each panel runs on the rail from its end of the wall to the middle
+                bool west = cx < crMid;
+                SetFloat(cc, "railMin", west ? cr0 - cx : crMid - 0.08f - cx);
+                SetFloat(cc, "railMax", west ? crMid + 0.08f - cx : cr1 - cx);
+            }
+
+            // Outdoor furniture (balcony.py) and the planter of grasses (plants.py)
+            foreach (float x in new[] { dx0 + 0.35f, dx1 - 0.35f })
+            {
+                var chair = WithBox(HeroModel("Furniture", "SM_BalconyChair", new Vector3(x, u, bz0 + 0.75f), 0f, movable: true), new Vector3(0f, 0.3f, 0f), new Vector3(0.8f, 0.6f, 0.85f));
+                Movable(chair, 9f, "CHAIR");
+            }
+            var side = WithBox(HeroModel("Furniture", "SM_BalconySideTable", new Vector3((dx0 + dx1) * 0.5f, u, bz0 + 0.8f), 0f, movable: true), new Vector3(0f, 0.25f, 0f), new Vector3(0.46f, 0.5f, 0.46f));
+            Movable(side, 6f, "TABLE");
+            WithBox(HeroModel("Furniture", "SM_BalconyPlanter", new Vector3((dx0 + dx1) * 0.5f, u, bz1 - 0.3f), 0f), new Vector3(0f, 0.225f, 0f), new Vector3(1.61f, 0.45f, 0.41f));
+            HeroModel("Foliage", "SM_Plant_PlanterGrass", new Vector3((dx0 + dx1) * 0.5f, u + 0.4f, bz1 - 0.3f), 180f);
+        }
+
+        /// <summary>The room's TV, vents, plants, rugs, paintings, and the main light switch by the door.</summary>
+        static void BuildRoomExtras(float u)
+        {
+            // TV (fixtures.py): hung from the living coffer on its pole, facing the sofa; the picture is the Screen slot
+            var tv = WithBox(HeroModel("Furniture", "SM_HotelTV", new Vector3(38.55f, RmTop, 13.6f), 180f), new Vector3(0f, -2.3f, 0.065f), new Vector3(1.47f, 0.86f, 0.04f));
+            if (tv != null) tv.AddComponent<Alcax.FX.ScreenBreak>();   // (shot: the picture dies, the glass cracks)
+
+            // Linear ceiling vents in their openings (fixtures.py), with the faint air they throw
+            foreach (var v in RoomVents)
+            {
+                var vent = HeroModel("Furniture", "SM_AirVentLinear", new Vector3(v.x, RmTop, v.y), 0f);
+                if (vent == null) continue;
+                var air = vent.AddComponent<Alcax.FX.VentAir>();
+                var so = new SerializedObject(air);
+                var slots = so.FindProperty("slots");
+                slots.arraySize = 3;
+                var dirs = new[] { new Vector3(0f, -0.848f, 0.53f), Vector3.down, new Vector3(0f, -0.848f, -0.53f) };
+                for (int i = 0; i < 3; i++)
+                {
+                    var e = slots.GetArrayElementAtIndex(i);
+                    e.FindPropertyRelative("center").vector3Value = new Vector3(0f, -0.004f, (1 - i) * 0.036f);
+                    e.FindPropertyRelative("length").floatValue = 1.156f;
+                    e.FindPropertyRelative("direction").vector3Value = dirs[i];
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // Plants (plants.py): a fiddle-leaf fig by the window between kitchen and living, a snake plant by the bed
+            var fig = HeroModel("Foliage", "SM_Plant_FiddleLeafFig", new Vector3(35.3f, u, 16.8f), 20f);
+            if (fig != null)
+            {
+                var c = fig.AddComponent<CapsuleCollider>(); c.center = new Vector3(0f, 0.25f, 0f); c.radius = 0.23f; c.height = 0.5f;   // (the pot)
+                // The leafy crown (1.78 m tall, about 1.1 m across, sparse at the edges): a volume the curtains drape
+                // around when the air blows them in, that stops nothing else (a trigger)
+                var crown = new GameObject("ClothCrown");
+                crown.transform.SetParent(fig.transform, false);
+                var cc = crown.AddComponent<CapsuleCollider>();
+                cc.isTrigger = true; cc.center = new Vector3(0f, 1.12f, 0f); cc.radius = 0.38f; cc.height = 1.3f;
+                crown.AddComponent<Alcax.FX.ClothCollider>();
+            }
+            var snake = HeroModel("Foliage", "SM_Plant_SnakePlant", new Vector3(42.9f, u, 16.6f), 0f, movable: true);
+            if (snake != null) { var c = snake.AddComponent<CapsuleCollider>(); c.center = new Vector3(0f, 0.14f, 0f); c.radius = 0.14f; c.height = 0.28f; Movable(snake, 5f, "PLANT"); }
+
+            // Rugs (decor.py): the living rug under the coffee table, a runner by the bed
+            HeroModel("Furniture", "SM_HotelRugLiving", new Vector3(38.6f, u, 11.7f), 0f);
+            HeroModel("Furniture", "SM_HotelRugBedside", new Vector3(42.95f, u, 13.4f), 90f);
+
+            // Paintings (decor.py): "Ring Rise" by the kitchen, "Dune Lines" over the bed, "Mesa Strata" on the bathroom wall
+            HeroModel("Furniture", "SM_HotelPaintingA", new Vector3(33.4f, u + 1.65f, RmZ0), 0f);
+            HeroModel("Furniture", "SM_HotelPaintingC", new Vector3(RmX1 - 0.1f, u + 2.3f, 13.4f), -90f);
+            HeroModel("Furniture", "SM_HotelPaintingB", new Vector3(45.35f, u + 1.55f, 8.8f), 0f);
+
+            // The main light switch by the entrance: ceiling panels, coves, pendants (the real-time ones switch, the
+            // baked ones swap to the lights-off bake)
+            var sw = new GameObject("LightSwitch_Room1202");
+            sw.transform.SetParent(root, false);
+            sw.transform.position = new Vector3(42.05f, u + 1.2f, RmZ0);
+            Prim(PrimitiveType.Cube, "Plate", sw.transform, new Vector3(0f, 0f, 0.006f), new Vector3(0.085f, 0.125f, 0.012f), Vector3.zero, mats["WhiteCabinet"], true);
+            var rocker = Prim(PrimitiveType.Cube, "Rocker", sw.transform, new Vector3(0f, 0f, 0.014f), new Vector3(0.035f, 0.07f, 0.012f), new Vector3(-8f, 0f, 0f), mats["PipeDark"], false);
+            var ls = sw.AddComponent<Alcax.Items.LightSwitch>();
+            SetString(ls, "group", "Room1202");
+            SetString(ls, "thing", "Room lights");
+            SetRef(ls, "rocker", rocker.transform);
+            SetRefArray(ls, "glowMaterials", new Object[] { mats["HotelCove"] });
+            SetFloat(ls, "reach", 2.2f);
+            var off = AssetDatabase.LoadAssetAtPath<Alcax.FX.LightmapVariant>(AtriumLighting.VariantPath("Room1202", Alcax.FX.TimePreset.Night));
+            if (off != null) SetRefArray(ls, "offBakes", new Object[] { off });
+
+            // Supply crates with something sealed inside (break one open to get it): a ration in the room's corner by the
+            // window, a medkit on the landing outside
+            SupplyCrate(root, new Vector3(31.2f, u, 15.9f), 12f, "ration");
+            SupplyCrate(root, new Vector3(44.9f, u, -1.5f), -20f, "medkit");
+        }
+
+        /// <summary>
+        /// Place a hero model (Art/Models/&lt;class&gt;/&lt;asset&gt;/&lt;asset&gt;.fbx): lightmap UVs generated on import, every
+        /// submesh given the builder material its slot is named after (the Blender scripts name materials after them),
+        /// static for the bake (Hotel* materials at the room's 4x lightmap density).
+        /// </summary>
+        static GameObject HeroModel(string cls, string asset, Vector3 pos, float yaw, Transform parent = null, bool movable = false)
+        {
+            string path = $"{Root}/Art/Models/{cls}/{asset}/{asset}.fbx";
+            if (AssetImporter.GetAtPath(path) is ModelImporter imp && !imp.generateSecondaryUV)
+            {
+                imp.generateSecondaryUV = true;
+                imp.SaveAndReimport();
+            }
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) { Debug.LogWarning("[AtriumBuilder] missing hero model " + path); return null; }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            go.transform.SetParent(parent != null ? parent : root, false);
+            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                var ms = r.sharedMaterials;
+                bool hotel = false;
+                for (int i = 0; i < ms.Length; i++)
+                {
+                    if (ms[i] == null) continue;
+                    var key = System.Text.RegularExpressions.Regex.Replace(ms[i].name, @"\.\d+$", "");   // (Blender's .001 suffixes)
+                    if (key == "HotelStone") key = "HotelSlab";   // (on furniture, stone is a slab; the tiled limestone is for walls)
+                    var m = ModelMaterial(cls, asset, key);
+                    if (m != null) { ms[i] = m; hotel |= key.StartsWith("Hotel") || key.StartsWith("Tex_"); }
+                    else Debug.LogWarning($"[AtriumBuilder] {asset}: no builder material named {key}");
+                }
+                r.sharedMaterials = ms;
+                // Static for the bake, unless it moves (pushed, carried, swinging): then light probes light it
+                GameObjectUtility.SetStaticEditorFlags(r.gameObject, movable ? (StaticEditorFlags)0 : StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic);
+                if (movable) hotel = false;
+                if (hotel) { var so = new SerializedObject(r); so.FindProperty("m_ScaleInLightmap").floatValue = 4f; so.ApplyModifiedPropertiesWithoutUndo(); }
+            }
+            return go;
+        }
+
+        /// <summary>
+        /// The material for a hero model's slot: a builder material of that name; a model's own texture for a
+        /// Tex_&lt;Name&gt; slot (Textures/T_&lt;Name&gt;.png beside the FBX, plus _Normal); a foliage material for M_Plant_*.
+        /// </summary>
+        static Material ModelMaterial(string cls, string asset, string key)
+        {
+            if (mats.TryGetValue(key, out var m)) return m;
+            string folder = $"{Root}/Art/Models/{cls}/{asset}";
+            if (key.StartsWith("Tex_"))
+            {
+                string name = key.Substring(4);
+                var albedo = ImportTexture($"{folder}/Textures/T_{name}.png", false);
+                var normal = ImportTexture($"{folder}/Textures/T_{name}_Normal.png", true);
+                if (albedo == null) { Debug.LogWarning($"[AtriumBuilder] {asset}: no texture T_{name}.png for slot {key}"); return null; }
+                bool rug = name.Contains("Rug");
+                return PBR(key, albedo, normal, null, Palette.Neutral, rug ? 1f : 0.8f, rug ? 0.08f : 0.25f);
+            }
+            if (key.StartsWith("M_Plant_"))
+            {
+                var fm = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Art/Models/Foliage/_Materials/{key}.mat");
+                if (fm == null) { FoliageAssets.BuildAll(); fm = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Art/Models/Foliage/_Materials/{key}.mat"); }
+                if (fm != null) { mats[key] = fm; return fm; }
+            }
+            Debug.LogWarning($"[AtriumBuilder] {asset}: no material for slot {key}");
+            return null;
+        }
+
+        static Texture2D ImportTexture(string path, bool normal)
+        {
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) return null;
+            bool change = false;
+            if (normal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; change = true; }
+            if (ti.maxTextureSize != 2048) { ti.maxTextureSize = 2048; change = true; }
+            if (ti.anisoLevel < 8) { ti.anisoLevel = 8; change = true; }
+            if (change) ti.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>Make a placed model a loose physical object: a rigidbody of this mass, pushed by bodies and shots, and draggable (hold E).</summary>
+
+
+        /// <summary>
+        /// A wooden supply crate (0.6 x 0.5 x 0.6 m of planks with gaps and corner battens) with one item sealed inside:
+        /// the item waits switched off (no cost) until the crate is broken (a few rounds or punches, a bat, a shotgun
+        /// blast, a hard fall), then drops out where it stood. The crate can be dragged; its splinters are cut from it.
+        /// </summary>
+        static void SupplyCrate(Transform parent, Vector3 pos, float yaw, string item)
+        {
+            var go = new GameObject("Crate");
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            var plank = mats["HotelOak"]; var batten = mats["Wood"];
+            const float W = 0.6f, H = 0.5f, D = 0.6f, t = 0.022f;
+            for (int i = 0; i < 3; i++)
+            {
+                float y = 0.03f + i * (H - 0.06f) / 3f + (H - 0.06f) / 6f, ph = (H - 0.06f) / 3f - 0.012f;   // (a gap between planks)
+                Prim(PrimitiveType.Cube, "Plank", go.transform, new Vector3(0f, y, D * 0.5f - t * 0.5f), new Vector3(W, ph, t), Vector3.zero, plank);
+                Prim(PrimitiveType.Cube, "Plank", go.transform, new Vector3(0f, y, -D * 0.5f + t * 0.5f), new Vector3(W, ph, t), Vector3.zero, plank);
+                Prim(PrimitiveType.Cube, "Plank", go.transform, new Vector3(W * 0.5f - t * 0.5f, y, 0f), new Vector3(t, ph, D - t * 2f), Vector3.zero, plank);
+                Prim(PrimitiveType.Cube, "Plank", go.transform, new Vector3(-W * 0.5f + t * 0.5f, y, 0f), new Vector3(t, ph, D - t * 2f), Vector3.zero, plank);
+            }
+            Prim(PrimitiveType.Cube, "Lid", go.transform, new Vector3(0f, H - t * 0.5f, 0f), new Vector3(W - 0.01f, t, D - 0.01f), Vector3.zero, plank);
+            Prim(PrimitiveType.Cube, "Base", go.transform, new Vector3(0f, t * 0.5f, 0f), new Vector3(W - 0.01f, t, D - 0.01f), Vector3.zero, plank);
+            foreach (var (x, z) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
+                Prim(PrimitiveType.Cube, "Batten", go.transform, new Vector3(x * (W * 0.5f - 0.018f), H * 0.5f, z * (D * 0.5f - 0.018f)), new Vector3(0.045f, H, 0.045f), Vector3.zero, batten);
+            var bc = go.AddComponent<BoxCollider>(); bc.center = new Vector3(0f, H * 0.5f, 0f); bc.size = new Vector3(W, H, D);
+            Movable(go, 14f, "CRATE");
+            go.AddComponent<Unity.AI.Navigation.NavMeshModifier>().ignoreFromBuild = true;
+            Breakable(go, Alcax.Combat.Breakable.Kind.Wood, 25f, 9f, 10);   // (a real drop or a hard throw breaks it; being bumped doesn't)
+            var inside = Loose(parent, item, pos + Vector3.up * 0.1f, yaw, withPad: false);
+            var b = go.GetComponent<Alcax.Combat.Breakable>();
+            var so = new SerializedObject(b);
+            so.FindProperty("toughness").floatValue = 30f;   // (about four pistol rounds or punches; a bat or a shotgun blast at once)
+            if (inside != null)
+            {
+                var arr = so.FindProperty("contents"); arr.arraySize = 1; arr.GetArrayElementAtIndex(0).objectReferenceValue = inside;
+                inside.SetActive(false);
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+        /// <summary>Make something shatter (Breakable): ceramic or glass, the blow and the knock that break it.</summary>
+        static void Breakable(GameObject go, Alcax.Combat.Breakable.Kind kind, float strength, float breakSpeed, int pieces, string part = null)
+        {
+            if (go == null || go.GetComponent<Rigidbody>() == null) return;
+            var b = go.AddComponent<Alcax.Combat.Breakable>();
+            var so = new SerializedObject(b);
+            so.FindProperty("kind").enumValueIndex = (int)kind;
+            so.FindProperty("strength").floatValue = strength;
+            so.FindProperty("breakSpeed").floatValue = breakSpeed;
+            so.FindProperty("pieces").intValue = pieces;
+            if (part != null) so.FindProperty("partMaterial").stringValue = part;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Turn on Read/Write for a model (before placing anything: a re-import mid-build loses things).</summary>
+        static void Readable(string cls, string asset)
+        {
+            var path = $"{Root}/Art/Models/{cls}/{asset}/{asset}.fbx";
+            if (AssetImporter.GetAtPath(path) is ModelImporter mi && !mi.isReadable) { mi.isReadable = true; mi.SaveAndReimport(); }
+        }
+        static Rigidbody Movable(GameObject go, float mass, string label)
+        {
+            if (go == null) return null;
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = mass; rb.linearDamping = 0.2f; rb.angularDamping = 0.5f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            var g = go.AddComponent<Alcax.Items.Grabbable>();
+            var so = new SerializedObject(g);
+            var lp = so.FindProperty("label"); if (lp != null) lp.stringValue = label;
+            var cm = so.FindProperty("carryMass"); if (cm != null) cm.floatValue = Mathf.Min(mass, 12f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return rb;
+        }
+
+        /// <summary>A baked practical light at a fixture (a lamp, a pendant): point, or a spot pointing down.</summary>
+        static Light Practical(string name, Vector3 pos, Color color, float intensity, float range, float spotAngle = 0f, bool baked = true, Transform parent = null)
+        {
+            var lg = new GameObject(name);
+            lg.transform.SetParent(parent != null ? parent : root, true);
+            lg.transform.position = pos;
+            var l = lg.AddComponent<Light>();
+            if (spotAngle > 0f) { l.type = LightType.Spot; l.spotAngle = spotAngle; l.innerSpotAngle = spotAngle * 0.45f; lg.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward); }
+            else l.type = LightType.Point;
+            l.color = color; l.intensity = intensity; l.range = range;
+            l.shadows = LightShadows.Soft;
+            l.lightmapBakeType = baked ? LightmapBakeType.Baked : LightmapBakeType.Realtime;   // (real-time: it can move or be switched)
+            if (!baked) l.shadows = LightShadows.Hard;
+            return l;
+        }
+
+        static Light AreaLight(Vector3 pos, Vector2 size, float intensity, bool up = false, Color? color = null)
         {
             var lg = new GameObject("WingAreaLight");
             lg.transform.SetParent(root, false);
             lg.transform.position = pos;
-            lg.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+            lg.transform.rotation = Quaternion.LookRotation(up ? Vector3.up : Vector3.down, Vector3.forward);   // (up: a hidden cove washing a ceiling)
             var al = lg.AddComponent<Light>();
             al.type = LightType.Rectangle;
             al.areaSize = size;
-            al.color = Palette.StPanelLight;
+            al.color = color ?? Palette.StPanelLight;
             al.intensity = intensity;
             al.lightmapBakeType = LightmapBakeType.Baked;
+            return al;
         }
 
         static void WingProbe(Vector3 center, Vector3 size)

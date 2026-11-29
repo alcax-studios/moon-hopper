@@ -47,6 +47,10 @@ namespace Alcax.Combat
         [Tooltip("Seconds locked out after overheating (the vents open).")]
         public float overheatTime = 1.8f;
 
+        [Header("Impact")]
+        [Tooltip("Impulse (N·s) one round, pellet, bolt, or swing gives the loose thing it hits (props, furniture, pendants, curtains, bodies). Capped at Impact.MaxKick m/s of speed change.")]
+        public float impactForce = 8f;
+
         [Header("Feel")]
         public float knockback = 1f;
         public float recoil = 2f;

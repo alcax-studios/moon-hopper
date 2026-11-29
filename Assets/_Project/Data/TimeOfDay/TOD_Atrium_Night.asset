@@ -28,8 +28,74 @@ MonoBehaviour:
   fogDensity: 0.0016
   postExposure: 0.45
   shafts: 0
-  lightmapColor: []
-  lightmapDir: []
-  probes: {fileID: 0}
-  reflections: []
-  ambientProbe: []
+  lightmapColor:
+  - {fileID: 2800000, guid: d258c8e1ee501eb499829003d6ba65a5, type: 3}
+  - {fileID: 2800000, guid: c117d2d9b4c5f064484a164a5e97b3ca, type: 3}
+  - {fileID: 2800000, guid: 32d7dc079bbcd364fbcb54cf7d5cfc2b, type: 3}
+  - {fileID: 2800000, guid: 072665777b5b5a8478ae15d3640638dd, type: 3}
+  - {fileID: 2800000, guid: 20fa147d98c01894aa028eeac9a03188, type: 3}
+  - {fileID: 2800000, guid: 330efe268192abb44a332c6744e75896, type: 3}
+  - {fileID: 2800000, guid: 26615122d62f5a34eb6b615989db14dc, type: 3}
+  - {fileID: 2800000, guid: 30ad4c8603f59a040bee21b235f3dbfa, type: 3}
+  - {fileID: 2800000, guid: 90af88b91707fc1458c947ae66d0eadf, type: 3}
+  - {fileID: 2800000, guid: 873a7bfee9a707e44b143c96f936158a, type: 3}
+  - {fileID: 2800000, guid: c0ffac81e2042294998dba85a2f7d29a, type: 3}
+  - {fileID: 2800000, guid: 5eb331aabe39b1f4f8da0ce9e2e1b865, type: 3}
+  - {fileID: 2800000, guid: 974f27527efc0964aa2a4749442bc12e, type: 3}
+  - {fileID: 2800000, guid: baf740a5ac7737a41aab355e1a000124, type: 3}
+  lightmapDir:
+  - {fileID: 2800000, guid: 006eaa33ef9e2f64d9306d06860f5cb1, type: 3}
+  - {fileID: 2800000, guid: 8e229b6547334f44dbe78f84e40093c2, type: 3}
+  - {fileID: 2800000, guid: fbcf740e6047e544888a56d22e9e8dcb, type: 3}
+  - {fileID: 2800000, guid: 10a6a1c584ea2dd42b07cc5f8a350fc4, type: 3}
+  - {fileID: 2800000, guid: 4ca2a6c46d11ee147812e98f20a9a7a2, type: 3}
+  - {fileID: 2800000, guid: 3dca3e2dd3494854ba4c691a03b0a4c7, type: 3}
+  - {fileID: 2800000, guid: 91bd1ba745f964c49a7107342017272d, type: 3}
+  - {fileID: 2800000, guid: d0b6b446253a39e4cbd1cfaf0a169e37, type: 3}
+  - {fileID: 2800000, guid: 21828d8c0eb94a84f92af65aa06e6dc1, type: 3}
+  - {fileID: 2800000, guid: ae02468916090c441bcb2763d56e3c67, type: 3}
+  - {fileID: 2800000, guid: 517f8a69801f7ed4a8ac001e5adf36a4, type: 3}
+  - {fileID: 2800000, guid: 9fe3e5d6affb18c46b5f42bd5d8fb86a, type: 3}
+  - {fileID: 2800000, guid: cd03172794baddf4fba14cd2cc19c999, type: 3}
+  - {fileID: 2800000, guid: 1e0603bf5c931df439b3bd6c74dc96e8, type: 3}
+  probes: {fileID: 25800000, guid: f637151fbd09987489f2f95dfcd3f0b4, type: 2}
+  reflections:
+  - {fileID: 8900000, guid: 25b6968614618e34585f94d4933d343d, type: 3}
+  - {fileID: 8900000, guid: fc097018a4017624ab59b99e8b94dce4, type: 3}
+  - {fileID: 8900000, guid: 122e700e7c068894db34df94283d108b, type: 3}
+  - {fileID: 8900000, guid: 08cf8b2847e9f59449d3aa63f21e38eb, type: 3}
+  - {fileID: 8900000, guid: 8365d4f41d03f5d42a3143dffe9c46b7, type: 3}
+  - {fileID: 8900000, guid: 096b5cfa96c6a1b48a758949243b278f, type: 3}
+  - {fileID: 8900000, guid: 1a5a22ee6abd1784cbe6c299e1340a0d, type: 3}
+  - {fileID: 8900000, guid: 848c549c616cb2548a8c4ec15ba4c0dc, type: 3}
+  - {fileID: 8900000, guid: 55e4a9af55c7b6847abf13effa61575a, type: 3}
+  - {fileID: 8900000, guid: 995cb5f48311dd74daf26cf7760ca79c, type: 3}
+  - {fileID: 8900000, guid: c772a6e23225ca248905a2e2fe9e90a1, type: 3}
+  ambientProbe:
+  - 0.00026573468
+  - 0.00008380852
+  - 0.00021374048
+  - 0.000101560836
+  - 0.0000742593
+  - 0.00016214159
+  - 0.000034266086
+  - 0.0001235311
+  - 0.000012520686
+  - 0.0002466662
+  - 0.0000775783
+  - 0.00017267143
+  - 0.000074103256
+  - 0.00005786132
+  - 0.00012128635
+  - 0.000029961051
+  - 0.000087722365
+  - 0.000015164606
+  - 0.00031983963
+  - 0.00010322391
+  - 0.00015705104
+  - 0.000036953126
+  - 0.000040700375
+  - 0.00007073022
+  - 0.00003683911
+  - 0.00003794041
+  - 0.000029046561

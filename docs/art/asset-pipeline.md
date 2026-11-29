@@ -26,7 +26,7 @@ SourceArt/_local/                              scratch and licensed source that 
 Tools/blender/                                 Blender add-ons and scripts for the pipeline
 ```
 
-Classes: `Props`, `Weapons`, `Architecture`, `Vehicles`, `Characters`, `Creatures`, `Foliage`. The class folder decides the budget and the import presets. The procedural Atrium art (`Art/Meshes`, `Art/Textures/Atrium`) is outside these rules.
+Classes: `Props`, `Furniture`, `Weapons`, `Architecture`, `Vehicles`, `Characters`, `Creatures`, `Foliage`. The class folder decides the budget and the import presets. The procedural Atrium art (`Art/Meshes`, `Art/Textures/Atrium`) is outside these rules.
 
 ### Naming
 
@@ -51,6 +51,7 @@ Maps follow URP Lit: metallic in R and smoothness in A of `_MetallicSmoothness`;
 | Class | LOD0 triangles | LODs above | Max texture | Size check | Rig |
 |---|---|---|---|---|---|
 | Props | 10k | 2k | 2048 | 2 cm to 4 m | none |
+| Furniture (hero interiors) | 40k | 5k | 4096 | 10 cm to 6 m | none, lightmap UVs |
 | Weapons | 30k | 8k | 4096 | 5 cm to 2.5 m | none |
 | Architecture | 8k per module | 3k | 2048 (trim sheets) | 5 cm to 30 m | none, lightmap UVs |
 | Vehicles | 60k | 10k | 4096 | 0.5 to 80 m | none |
@@ -58,7 +59,7 @@ Maps follow URP Lit: metallic in R and smoothness in A of `_MetallicSmoothness`;
 | Creatures | 60k | 15k | 4096 | 0.2 to 12 m | Generic |
 | Foliage | 6k | 1.5k | 2048 | 5 cm to 15 m | none |
 
-LODs: LOD1 at about 50% of LOD0, LOD2 at about 25%. Textures are powers of two. The numbers live in `Scripts/Editor/AssetBudgets.cs`; change them there and here together.
+Hanging fixtures (pendants, `AssetBudgets.Hangs`) have their origin at the ceiling point instead of the base. LODs: LOD1 at about 50% of LOD0, LOD2 at about 25%. Textures are powers of two. The numbers live in `Scripts/Editor/AssetBudgets.cs`; change them there and here together.
 
 ### Tools
 

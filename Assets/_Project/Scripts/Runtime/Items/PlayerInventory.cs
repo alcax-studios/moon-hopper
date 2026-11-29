@@ -184,7 +184,9 @@ namespace Alcax.Items
 
         /// <summary>Add items. Returns how many didn't fit. Stacks merge first; weapons prefer the hotbar,
         /// a wearable goes straight onto an empty body slot.</summary>
-        public int Add(ItemDefinition def, int count = 1, int loaded = -1, bool quiet = false, bool stolen = false)
+        /// <param name="hotbarFrom">the first hotbar slot it may use (the admin hand-out keeps slot 1 for bare hands)</param>
+        /// <param name="select">a new weapon goes into your hands (unless you hold one)</param>
+        public int Add(ItemDefinition def, int count = 1, int loaded = -1, bool quiet = false, bool stolen = false, int hotbarFrom = 0, bool select = true)
         {
             if (def == null || count <= 0) return count;
             int left = count;
@@ -204,7 +206,7 @@ namespace Alcax.Items
                 int n = Mathf.Min(left, def.maxStack);
                 var stack = new ItemStack(def, n, loaded, stolen);
                 if (def.Wearable && equip[(int)def.slot] == null) equip[(int)def.slot] = stack;
-                else if (!PlaceFree(stack, def.category == ItemCategory.Weapon)) break;
+                else if (!PlaceFree(stack, def.category == ItemCategory.Weapon, hotbarFrom, select)) break;
                 left -= n;
             }
             int added = count - left;
@@ -234,16 +236,16 @@ namespace Alcax.Items
             return left == 0;
         }
 
-        bool PlaceFree(ItemStack s, bool hotbarFirst)
+        bool PlaceFree(ItemStack s, bool hotbarFirst, int hotbarFrom = 0, bool select = true)
         {
             var order = hotbarFirst ? new[] { hotbar, grid } : new[] { grid, hotbar };
             foreach (var arr in order)
-                for (int i = 0; i < arr.Length; i++)
+                for (int i = arr == hotbar ? Mathf.Clamp(hotbarFrom, 0, HotbarSize) : 0; i < arr.Length; i++)
                     if (arr[i] == null || arr[i].IsEmpty)
                     {
                         arr[i] = s;
                         // A new weapon goes into your hands unless you are already holding one
-                        if (arr == hotbar && s.def.weapon != null && (SelectedStack == null || SelectedStack.def.weapon == null) && started)
+                        if (select && arr == hotbar && s.def.weapon != null && (SelectedStack == null || SelectedStack.def.weapon == null) && started)
                         { Selected = i; SelectionChanged?.Invoke(); }
                         return true;
                     }

@@ -450,6 +450,55 @@ namespace Alcax.Audio
             return Make("sfx_shelldrop_" + v, d);
         }
 
+        /// <summary>Wood splintering: a sharp crack, a rasp of fibres tearing, then planks thumping down.</summary>
+        public static AudioClip WoodBreak(int v)
+        {
+            var d = Buffer(0.8f);
+            var r = new System.Random(981 + v);
+            AddBandNoise(d, 0f, 0.05f, 1800f, 900f, 1.3f, 0.6f, 0.001f, 28f, 982 + v);    // the crack
+            AddThump(d, 0f, 0.06f, 190f, 90f, 0.5f, 2.2f);
+            AddBandNoise(d, 0.02f, 0.22f, 3200f, 1400f, 2.2f, 0.22f, 0.004f, 9f, 983 + v); // splintering
+            for (int i = 0; i < 6; i++)
+            {
+                float t = 0.15f + (float)r.NextDouble() * 0.5f;
+                AddThump(d, t, 0.05f, 240f + (float)r.NextDouble() * 160f, 110f, 0.22f * (1f - t), 1.6f);   // planks landing
+            }
+            return Make("sfx_woodbreak_" + v, d);
+        }
+
+        /// <summary>Glass shattering: a sharp crack, then a spill of bright shards ringing and skittering.</summary>
+        public static AudioClip GlassBreak(int v)
+        {
+            var d = Buffer(0.9f);
+            var r = new System.Random(901 + v);
+            AddBandNoise(d, 0f, 0.06f, 5200f, 3000f, 1.2f, 0.55f, 0.001f, 30f, 902 + v);   // the crack
+            AddThump(d, 0f, 0.04f, 420f, 200f, 0.25f, 1.5f);
+            for (int i = 0; i < 26; i++)
+            {
+                float t = 0.01f + (float)System.Math.Pow(r.NextDouble(), 1.6) * 0.75f;
+                float f = 3200f + (float)r.NextDouble() * 6500f;
+                AddMetal(d, t, 0.12f, new[] { f, f * 1.47f, f * 2.13f }, 0.28f * (1f - t * 0.9f), 26f, 910 + v * 40 + i);
+            }
+            AddBandNoise(d, 0.02f, 0.5f, 6000f, 2500f, 1f, 0.12f, 0.004f, 6f, 903 + v);   // the scatter
+            return Make("sfx_glassbreak_" + v, d);
+        }
+
+        /// <summary>Ceramic smashing: a dull crack and crunch, then a few low clinks of pieces landing.</summary>
+        public static AudioClip CeramicBreak(int v)
+        {
+            var d = Buffer(0.7f);
+            var r = new System.Random(951 + v);
+            AddThump(d, 0f, 0.05f, 300f, 140f, 0.45f, 2f);
+            AddBandNoise(d, 0f, 0.09f, 2600f, 1200f, 1.4f, 0.5f, 0.001f, 22f, 952 + v);   // the crunch
+            for (int i = 0; i < 12; i++)
+            {
+                float t = 0.03f + (float)r.NextDouble() * 0.55f;
+                float f = 1500f + (float)r.NextDouble() * 2800f;
+                AddMetal(d, t, 0.07f, new[] { f, f * 1.62f }, 0.22f * (1f - t), 40f, 960 + v * 30 + i);
+            }
+            return Make("sfx_ceramicbreak_" + v, d);
+        }
+
         public static AudioClip MagDrop()
         {
             var d = Buffer(0.2f);

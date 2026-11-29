@@ -30,14 +30,17 @@ namespace Alcax.Player
         Camera cam;
         Interactable pending;   // E went down on an item or a body: a tap takes or searches it, a hold drags it
         float pressedAt;
-        Vector3 grabPoint;
+        Vector3 grabPoint, clothPoint;
+        int clothVertex;
 
         public Pickup Focused { get; private set; }
         public Npc FocusedNpc { get; private set; }
         public Interactable FocusedThing { get; private set; }
         public Grabbable FocusedGrab { get; private set; }
+        /// <summary>Fabric under the crosshair (a curtain): hold E to take it where you aim.</summary>
+        public Alcax.FX.CurtainCloth FocusedCloth { get; private set; }
         /// <summary>The crosshair shows the grab cue: something movable is under it, or you're holding something.</summary>
-        public bool GrabCue => PlayerGrabber.Holding || FocusedGrab != null;
+        public bool GrabCue => PlayerGrabber.Holding || FocusedGrab != null || FocusedCloth != null;
 
         /// <summary>The HUD prompt for whatever is focused, or null.</summary>
         public string FocusedPrompt
@@ -69,6 +72,7 @@ namespace Alcax.Player
             FocusedNpc = null;
             FocusedThing = null;
             FocusedGrab = null;
+            FocusedCloth = null;
             if (!GameManager.InputLive || controller.Health.IsDead)
             {
                 if (PlayerGrabber.Holding) grabber.Release();
@@ -126,7 +130,8 @@ namespace Alcax.Player
             }
 
             // Draggable props: whatever the crosshair is on
-            if (Physics.Raycast(eye, fwd, out var hit, reach + 0.4f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+            bool solid = Physics.Raycast(eye, fwd, out var hit, reach + 0.4f, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            if (solid)
             {
                 var g = hit.collider.GetComponentInParent<Grabbable>();
                 if (g != null && g.Body != null && !g.Body.isKinematic)
@@ -134,9 +139,14 @@ namespace Alcax.Player
                     grabPoint = hit.point;
                     if (FocusedThing is WorldItem w && w.gameObject == g.gameObject) FocusedGrab = g;
                     else if (FocusedThing is LootContainer body && body.IsBody && g.transform.IsChildOf(body.transform)) FocusedGrab = g;
+                    else if (FocusedThing != null && FocusedThing.transform.IsChildOf(g.transform)) FocusedGrab = g;   // (a lamp: its switch is on it)
                     else if (FocusedThing == null && FocusedNpc == null && Focused == null) FocusedGrab = g;
                 }
             }
+            // Fabric (no collider: it's simulated): the nearest point of a curtain in front of anything solid
+            if (FocusedGrab == null && FocusedThing == null && FocusedNpc == null && Focused == null
+                && Alcax.FX.CurtainCloth.Pick(eye, fwd, solid ? Mathf.Min(hit.distance, reach) : reach, out var cloth, out clothVertex, out clothPoint))
+                FocusedCloth = cloth;
 
             // Tap or hold on a world item
             if (pending != null)
@@ -162,7 +172,9 @@ namespace Alcax.Player
             debugInteract = false;
             if (!pressed) return;
             if (FocusedNpc != null && DialogueUI.Instance != null) DialogueUI.Instance.Open(FocusedNpc);
-            else if (FocusedThing is WorldItem || FocusedThing is LootContainer { IsBody: true })
+            // Things you can both use and drag (world items, bodies, a lamp with its switch): tap uses, hold drags
+            else if (FocusedThing is WorldItem || FocusedThing is LootContainer { IsBody: true }
+                     || (FocusedGrab != null && FocusedThing != null && !FocusedThing.TryGetComponent<Lock>(out _)))
             {
                 if (debug) FocusedThing.Interact(gameObject);
                 else { pending = FocusedThing; pressedAt = Time.time; }
@@ -174,6 +186,7 @@ namespace Alcax.Player
             }
             else if (Focused != null) Focused.Collect(gameObject);
             else if (FocusedGrab != null) grabber.Grab(FocusedGrab, grabPoint);
+            else if (FocusedCloth != null) grabber.GrabCloth(FocusedCloth, clothVertex, clothPoint);
         }
     }
 }

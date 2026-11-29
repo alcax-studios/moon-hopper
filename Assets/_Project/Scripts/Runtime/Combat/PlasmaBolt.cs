@@ -20,6 +20,7 @@ namespace Alcax.Combat
         {
             public Vector3 origin, dir, muzzle;
             public float speed, range, damage, knockback;
+            public float impact;   // impulse on loose things (N·s); 0: 6 x knockback
             public int mask;
             public GameObject source;
             public Health ignore;
@@ -128,11 +129,13 @@ namespace Alcax.Combat
             {
                 if (!Physics.SphereCast(pos, Radius, shot.dir, out var hit, step, shot.mask, QueryTriggerInteraction.Ignore))
                 {
+                    Impact.Along(pos, shot.dir, step, Impulse);
                     pos += shot.dir * step;
                     traveled += step;
                     step = 0f;
                     break;
                 }
+                Impact.Along(pos, shot.dir, hit.distance, Impulse);
                 pos = hit.point;
                 traveled += hit.distance;
                 step -= hit.distance;
@@ -161,6 +164,8 @@ namespace Alcax.Combat
             while (shedAcc > 2.5f) { shedAcc -= 2.5f; PlasmaFX.Shed(v, shot.dir * shot.speed); }
         }
 
+        float Impulse => (shot.impact > 0f ? shot.impact : 6f * shot.knockback) * glassMul;
+
         void Hit(RaycastHit hit)
         {
             var h = hit.collider.GetComponentInParent<Health>();
@@ -178,12 +183,18 @@ namespace Alcax.Combat
                     Knockback = shot.knockback,
                     Headshot = head,
                     Source = shot.source,
+                    Collider = hit.collider,
                 });
                 FXManager.Blood(hit.point, hit.normal, 8);
                 shot.onHit?.Invoke(h, h.IsDead, head);
             }
-            if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
-                hit.rigidbody.AddForceAtPosition(shot.dir * 6f * shot.knockback, hit.point, ForceMode.Impulse);
+            else if (h != null && h != shot.ignore)
+            {
+                var zone = hit.collider.GetComponent<HitZone>();
+                h.HitCorpse(new DamageInfo { Amount = shot.damage * glassMul * (zone != null ? zone.damageMultiplier : 1f), Point = hit.point, Direction = shot.dir, Knockback = shot.knockback, Source = shot.source, Collider = hit.collider });
+            }
+            Impact.Push(hit.rigidbody, shot.dir, hit.point, Impulse);
+            if (h == null) ShotTargets.Notify(hit.collider, hit.point, hit.normal, shot.dir, shot.damage * glassMul);
             // Scorch only on things that stay put
             bool mark = !flesh && hit.rigidbody == null && hit.collider.gameObject.layer != 8;
             PlasmaFX.Impact(hit.point, hit.normal, shot.dir, flesh || h != null, mark);

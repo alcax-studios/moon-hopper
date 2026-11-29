@@ -25,12 +25,16 @@ namespace Alcax.FX
             ApplyCurrent();
         }
 
+        /// <summary>Raised after a time of day is applied (its lightmaps swapped in): a room whose lights are off swaps its own bake back in.</summary>
+        public static event System.Action Applied;
+
         public static void ApplyCurrent()
         {
             var set = TimeOfDaySet.Instance;
             var prof = set != null ? set.Get(Current) : null;
             if (prof != null) Apply(set, prof);
             else ApplyFallback();
+            Applied?.Invoke();
         }
 
         static void Apply(TimeOfDaySet set, TimeOfDayProfile p)

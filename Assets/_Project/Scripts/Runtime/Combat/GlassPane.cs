@@ -6,8 +6,8 @@ namespace Alcax.Combat
 {
     /// <summary>
     /// A pane of glass on the Glass layer: everyone sees through it (vision rays skip the layer), bodies can't pass it.
-    /// Armored (station exterior, safety railings): stops bullets, each hit leaves a crack that grows into a spiderweb
-    /// with repeated hits nearby. Breakable (interior): bullets pass (weakened) and leave holes; enough damage shatters it,
+    /// Armored (station exterior, safety railings): stops bullets, each hit leaves its own crack
+    /// (the AI stops shooting through it once it shows a few). Breakable (interior): bullets pass (weakened) and leave holes; enough damage shatters it,
     /// and the opening becomes passable.
     /// </summary>
     public class GlassPane : MonoBehaviour
@@ -51,15 +51,23 @@ namespace Alcax.Combat
             return true;
         }
 
+        [Tooltip("Breakable: a body or object striking it with this much momentum (kg·m/s) breaks it (a thrown body, a hurled chair; not someone leaning on it)")]
+        [SerializeField] float breakMomentum = 25f;
+
+        void OnCollisionEnter(Collision c)
+        {
+            if (Broken || kind != Kind.Breakable || c.rigidbody == null || c.rigidbody.isKinematic) return;
+            var v = c.relativeVelocity;
+            if (v.magnitude * c.rigidbody.mass < breakMomentum) return;
+            var p = c.contactCount > 0 ? c.GetContact(0).point : c.transform.position;
+            Shatter(p, -v.normalized, Mathf.Clamp(v.magnitude * c.rigidbody.mass / 30f, 1f, 3.5f));   // (burst out with the body)
+            // It goes on through: most of the speed it had (the glass took the rest)
+            c.rigidbody.linearVelocity = -v * 0.8f;
+        }
+
         void Mark(Vector3 point, Vector3 normal, bool hole)
         {
-            // A new hit next to an old crack grows it into a spiderweb instead of adding another
-            foreach (var m in marks)
-                if (m != null && (m.position - point).sqrMagnitude < 0.3f * 0.3f)
-                {
-                    m.localScale = Vector3.Min(m.localScale * 1.35f, Vector3.one * 1.6f);
-                    return;
-                }
+            // Each hit its own mark where it landed (no growing: a crack scaled up just looked like the same decal swelling)
             if (marks.Count > 40) return;
             // One unscaled holder per mark (so the pane's scale doesn't stretch it), with a face on each side
             var n = normal.sqrMagnitude > 0.01f ? normal.normalized : -transform.forward;
@@ -86,7 +94,7 @@ namespace Alcax.Combat
             foreach (var m in marks) if (m != null) Destroy(m.gameObject);
         }
 
-        void Shatter(Vector3 point, Vector3 dir)
+        void Shatter(Vector3 point, Vector3 dir, float force = 1f)
         {
             Broken = true;
             if (visual != null) visual.enabled = false;
@@ -96,22 +104,165 @@ namespace Alcax.Combat
             foreach (var m in marks) if (m != null) Destroy(m.gameObject);
             marks.Clear();
             var b = visual != null ? visual.bounds : new Bounds(transform.position, Vector3.one);
-            for (int i = 0; i < 16; i++)
+            var glass = ShardGlass(visual != null ? visual.sharedMaterial : null);
+            // Irregular thin shards (three to five sided, 2 to 15 cm), most of them around where it broke, thrown the
+            // way it went; the bigger the pane the more of them
+            var sz = b.size; float area = Mathf.Max(sz.x * sz.y, Mathf.Max(sz.x * sz.z, sz.y * sz.z));
+            int count = Mathf.Clamp(Mathf.RoundToInt(14 + area * 4f), 14, 48);
+            for (int i = 0; i < count; i++)
             {
-                var s = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                s.name = "Shard";
-                s.transform.position = new Vector3(Random.Range(b.min.x, b.max.x), Random.Range(b.min.y, b.max.y), Random.Range(b.min.z, b.max.z));
+                var s = new GameObject("Shard") { layer = 2 };   // debris: never blocks bullets or sight
+                var at = new Vector3(Random.Range(b.min.x, b.max.x), Random.Range(b.min.y, b.max.y), Random.Range(b.min.z, b.max.z));
+                if (i % 3 != 0) at = Vector3.Lerp(at, point, Random.Range(0.45f, 0.95f));
+                float near = 1f - Mathf.Clamp01((at - point).magnitude / 2f);
+                float size = Mathf.Lerp(Random.Range(0.06f, 0.15f), Random.Range(0.02f, 0.06f), near);   // (smaller near the blow)
+                s.transform.position = at;
                 s.transform.rotation = Random.rotation;
-                s.transform.localScale = new Vector3(Random.Range(0.06f, 0.22f), Random.Range(0.06f, 0.22f), 0.01f);
-                s.GetComponent<MeshRenderer>().sharedMaterial = ShardMaterial();
-                s.layer = 2;   // debris: never blocks bullets or sight
+                s.transform.localScale = new Vector3(size, size * Random.Range(0.6f, 1.4f), 1f);
+                var mesh = ShardMesh(Random.Range(0, ShardVariants));
+                s.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = s.AddComponent<MeshRenderer>(); mr.sharedMaterial = glass; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var bc = s.AddComponent<BoxCollider>(); bc.size = new Vector3(1.4f, 1.4f, 0.008f);
                 var rb = s.AddComponent<Rigidbody>();
-                rb.mass = 0.05f;
-                rb.AddForce((dir.normalized * Random.Range(1f, 3f) + Random.insideUnitSphere) * 0.05f, ForceMode.Impulse);
-                Destroy(s, Random.Range(5f, 8f));
+                rb.mass = 0.02f + size * 0.2f;
+                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                rb.linearVelocity = dir.normalized * (Random.Range(0.8f, 2.6f) * (1f + near * 1.5f) * force) + Random.insideUnitSphere * 0.8f;
+                rb.angularVelocity = Random.insideUnitSphere * 14f;
+                Destroy(s, Random.Range(18f, 26f));
             }
-            for (int i = 0; i < 4; i++) SoundManager.PlayAt(Sfx.CasingTink, point + Random.insideUnitSphere * 0.6f, 0.9f, 0.3f);
-            SoundManager.PlayAt(Sfx.TargetClang, point, 0.35f, 0.3f);
+            // And the grit: hundreds of tiny pieces glinting as they spray out, bounce, and lie where they land
+            Grit.Spray(b, point, dir.normalized * force, GritGlass(glass), Mathf.Clamp(Mathf.RoundToInt(120 + area * 70f), 120, 520));
+            SoundManager.PlayAt(Sfx.GlassBreak, point, 1f, 0.1f);
+            if (area > 2f) SoundManager.PlayAt(Sfx.GlassBreak, point + Random.insideUnitSphere * 0.8f, 0.8f, 0.15f);   // (a big pane: a longer spill)
+        }
+
+        // ---------- Broken glass: shard shapes, their glass, the grit ----------
+
+        const int ShardVariants = 8;
+        static Mesh[] shardMeshes;
+        static readonly Dictionary<Material, Material> shardGlass = new Dictionary<Material, Material>();
+
+        /// <summary>A thin glass shard (unit size in x and y, 6 mm thick): a jagged three to five sided plate.</summary>
+        static Mesh ShardMesh(int k)
+        {
+            if (shardMeshes == null) shardMeshes = new Mesh[ShardVariants];
+            if (shardMeshes[k] != null) return shardMeshes[k];
+            var rnd = new System.Random(500 + k * 37);
+            int n = 3 + k % 3;
+            var ring = new Vector3[n];
+            float a0 = (float)rnd.NextDouble() * 6.28f;
+            for (int i = 0; i < n; i++)
+            {
+                float a = a0 + (i + (float)rnd.NextDouble() * 0.6f - 0.3f) / n * Mathf.PI * 2f;
+                float r = 0.35f + (float)rnd.NextDouble() * 0.4f;
+                ring[i] = new Vector3(Mathf.Cos(a) * r * (i == 0 ? 1.4f : 1f), Mathf.Sin(a) * r, 0f);   // (one sharp point)
+            }
+            const float t = 0.003f;
+            var v = new List<Vector3>(); var nm = new List<Vector3>(); var tri = new List<int>();
+            void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 normal) { int s = v.Count; v.Add(a); v.Add(b); v.Add(c); nm.Add(normal); nm.Add(normal); nm.Add(normal); tri.Add(s); tri.Add(s + 1); tri.Add(s + 2); }
+            for (int i = 1; i + 1 < n; i++)
+            {
+                Face(ring[0] + Vector3.back * t, ring[i + 1] + Vector3.back * t, ring[i] + Vector3.back * t, Vector3.back);
+                Face(ring[0] + Vector3.forward * t, ring[i] + Vector3.forward * t, ring[i + 1] + Vector3.forward * t, Vector3.forward);
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var a = ring[i]; var c = ring[(i + 1) % n];
+                var side = Vector3.Cross(c - a, Vector3.forward).normalized;
+                Face(a + Vector3.back * t, c + Vector3.back * t, c + Vector3.forward * t, side);
+                Face(a + Vector3.back * t, c + Vector3.forward * t, a + Vector3.forward * t, side);
+            }
+            var m = new Mesh { name = "GlassShard" + k };
+            m.SetVertices(v); m.SetNormals(nm); m.SetTriangles(tri, 0); m.RecalculateBounds();
+            return shardMeshes[k] = m;
+        }
+
+        /// <summary>The pane's own glass, a little denser: broken glass catches the light at its edges and thickness.</summary>
+        static Material ShardGlass(Material pane)
+        {
+            if (pane == null) return ShardMaterial();
+            if (shardGlass.TryGetValue(pane, out var g) && g != null) return g;
+            g = new Material(pane) { name = pane.name + " (shard)" };
+            if (g.HasProperty("_BaseColor")) { var c = g.GetColor("_BaseColor"); c.a = Mathf.Max(c.a, 0.3f); g.SetColor("_BaseColor", c); }
+            if (g.HasProperty("_Smoothness")) g.SetFloat("_Smoothness", 0.98f);
+            g.enableInstancing = true;
+            return shardGlass[pane] = g;
+        }
+
+
+        static Material gritGlass;
+
+        /// <summary>Grit: pale and mirror-smooth (tiny pieces of the tinted pane glass read as dark flecks on a floor;
+        /// real glass grit sparkles).</summary>
+        static Material GritGlass(Material shard)
+        {
+            if (gritGlass != null) return gritGlass;
+            gritGlass = new Material(shard) { name = "GlassGrit" };
+            if (gritGlass.HasProperty("_BaseColor")) gritGlass.SetColor("_BaseColor", new Color(0.86f, 0.92f, 0.96f, 0.18f));
+            if (gritGlass.HasProperty("_Smoothness")) gritGlass.SetFloat("_Smoothness", 1f);
+            if (gritGlass.HasProperty("_Metallic")) gritGlass.SetFloat("_Metallic", 0.2f);
+            return gritGlass;
+        }
+        /// <summary>Glass grit: tiny shards as particles (one system per glass), colliding, bouncing, lying a while.</summary>
+        static class Grit
+        {
+            static readonly Dictionary<Material, ParticleSystem> systems = new Dictionary<Material, ParticleSystem>();
+
+            public static void Spray(Bounds b, Vector3 point, Vector3 push, Material glass, int count)
+            {
+                if (!systems.TryGetValue(glass, out var ps) || ps == null) systems[glass] = ps = Make(glass);
+                var e = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+                for (int i = 0; i < count; i++)
+                {
+                    var at = new Vector3(Random.Range(b.min.x, b.max.x), Random.Range(b.min.y, b.max.y), Random.Range(b.min.z, b.max.z));
+                    if (i % 2 == 0) at = Vector3.Lerp(at, point, Random.Range(0.5f, 1f));
+                    float near = 1f - Mathf.Clamp01((at - point).magnitude / 1.6f);
+                    e.position = at;
+                    e.velocity = push * Random.Range(0.6f, 2.4f) * (1f + near) + Random.insideUnitSphere * 1.2f;
+                    float gs = Random.Range(0.008f, 0.03f);
+                    e.startSize = gs;   // (first: the collision radius comes from it; unset, grit rested 30 cm above the floor)
+                    e.startSize3D = new Vector3(gs, gs * Random.Range(0.6f, 1.4f), gs);   // (all three small: the collision radius takes the largest)
+                    e.rotation3D = new Vector3(Random.Range(0f, 360f), Random.Range(0f, 360f), Random.Range(0f, 360f));
+                    e.angularVelocity3D = Vector3.zero;   // (no spin: settled grit would keep spinning on the floor)
+                    e.startLifetime = Random.Range(25f, 35f);
+                    e.startColor = Color.white;
+                    ps.Emit(e, 1);
+                }
+            }
+
+            static ParticleSystem Make(Material glass)
+            {
+                var go = new GameObject("GlassGrit");
+                var ps = go.AddComponent<ParticleSystem>();
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = ps.main;
+                main.playOnAwake = false; main.loop = false;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.maxParticles = 3000;
+                main.gravityModifier = 1f;
+                main.startSize3D = true; main.startRotation3D = true;
+                var em = ps.emission; em.enabled = false;
+                var sh = ps.shape; sh.enabled = false;
+                var col = ps.collision;
+                col.enabled = true;
+                col.type = ParticleSystemCollisionType.World;
+                col.mode = ParticleSystemCollisionMode.Collision3D;
+                col.collidesWith = ~((1 << 2) | (1 << 8));
+                col.bounce = 0.25f; col.dampen = 0.55f;
+                col.quality = ParticleSystemCollisionQuality.High;   // (exact: the cached medium quality let fast grit through the floor)
+                col.radiusScale = 0.6f;
+                var rot = ps.rotationOverLifetime; rot.enabled = false;
+                var lv = ps.limitVelocityOverLifetime; lv.enabled = true; lv.dampen = 0.05f; lv.limit = 12f;
+                var r = go.GetComponent<ParticleSystemRenderer>();
+                r.renderMode = ParticleSystemRenderMode.Mesh;
+                r.mesh = ShardMesh(0);
+                r.SetMeshes(new[] { ShardMesh(0), ShardMesh(2), ShardMesh(4), ShardMesh(6) });
+                r.sharedMaterial = glass;
+                r.alignment = ParticleSystemRenderSpace.World;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                ps.Play();
+                return ps;
+            }
         }
 
         // ---------- Materials (made once, procedurally) ----------
@@ -131,6 +282,9 @@ namespace Alcax.Combat
             m.SetColor("_BaseColor", tint); m.color = tint;
             return m;
         }
+
+        /// <summary>The crack decal glass shows (shared: a TV screen cracks the same way).</summary>
+        public static Material CrackMaterialShared => CrackMaterial();
 
         static Material CrackMaterial()
         {

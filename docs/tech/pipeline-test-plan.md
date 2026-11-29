@@ -5,7 +5,7 @@ The order of work for proving the whole pipeline at the target quality (Arc Raid
 | # | Test | Proves |
 |---|---|---|
 | 1 | Plasma carbine ([brief](../art/golden-plasma-weapon.md)) | Hard-surface modeling, texturing, baking, import, part animation, gameplay, VFX |
-| 2a | Hotel room 1202 at hero quality | The limit of interior fidelity: hero assets, materials, lighting, cloth, water, breakables, decals, all the room mechanics |
+| 2a | Hotel room 1202 at hero quality ([brief](../art/golden-hotel-room.md)) | The limit of interior fidelity: hero assets, materials, lighting, cloth, water, breakables, decals, all the room mechanics |
 | 2c | Maintenance bay interior | Modular kits, trim sheets, decals, interior lighting, set dressing |
 | 2 | Kelxor exterior slice | Terrain, materials at scale, rocks, procedural plants, wind, atmosphere, map tools, performance |
 | 2b | Reactive world sandbox | Physics reactions, destruction, fluids, blood and goop, cloth, ropes, procedural textures, fire and weather |

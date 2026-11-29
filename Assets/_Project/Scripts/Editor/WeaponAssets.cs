@@ -43,33 +43,33 @@ namespace Alcax.EditorTools
             {
                 w.displayName = "Fists"; w.kind = WeaponKind.Melee; w.sound = WeaponSound.Fists;
                 w.damage = 12f; w.range = 1.7f; w.cooldown = 0.45f; w.windup = 0.07f; w.swingAngle = 70f; w.maxTargets = 1;
-                w.knockback = 1.6f; w.shake = 0.15f; w.hitStop = 0.035f; w.ammoType = AmmoType.None; w.magazineSize = 0;
+                w.impactForce = 9f; w.knockback = 1.6f; w.shake = 0.15f; w.hitStop = 0.035f; w.ammoType = AmmoType.None; w.magazineSize = 0;
             });
             Bat = Weapon("W_Bat", w =>
             {
                 w.displayName = "Baseball Bat"; w.kind = WeaponKind.Melee; w.sound = WeaponSound.Blunt;
                 w.damage = 34f; w.range = 2.2f; w.cooldown = 0.7f; w.windup = 0.12f; w.swingAngle = 100f; w.maxTargets = 2;
-                w.knockback = 3.2f; w.shake = 0.35f; w.hitStop = 0.065f; w.ammoType = AmmoType.None; w.magazineSize = 0;
+                w.impactForce = 28f; w.knockback = 3.2f; w.shake = 0.35f; w.hitStop = 0.065f; w.ammoType = AmmoType.None; w.magazineSize = 0;
             });
             Machete = Weapon("W_Machete", w =>
             {
                 w.displayName = "Machete"; w.kind = WeaponKind.Melee; w.sound = WeaponSound.Blade;
                 w.damage = 46f; w.range = 2.0f; w.cooldown = 0.55f; w.windup = 0.08f; w.swingAngle = 85f; w.maxTargets = 1;
-                w.knockback = 1.4f; w.shake = 0.25f; w.hitStop = 0.05f; w.ammoType = AmmoType.None; w.magazineSize = 0;
+                w.impactForce = 14f; w.knockback = 1.4f; w.shake = 0.25f; w.hitStop = 0.05f; w.ammoType = AmmoType.None; w.magazineSize = 0;
             });
             Pistol = Weapon("W_Pistol", w =>
             {
                 w.displayName = "Pistol"; w.kind = WeaponKind.Hitscan; w.sound = WeaponSound.Pistol;
                 w.damage = 28f; w.range = 70f; w.cooldown = 0.17f; w.automatic = false; w.pellets = 1; w.spread = 0.8f;
                 w.magazineSize = 9; w.ammoType = AmmoType.Light; w.startingReserve = 18; w.reloadTime = 1.35f; w.reloadPerShell = false; w.noiseRadius = 35f;
-                w.knockback = 0.8f; w.recoil = 2.2f; w.shake = 0.12f; w.hitStop = 0.04f;
+                w.impactForce = 8f; w.knockback = 0.8f; w.recoil = 2.2f; w.shake = 0.12f; w.hitStop = 0.04f;
             });
             Shotgun = Weapon("W_Shotgun", w =>
             {
                 w.displayName = "Shotgun"; w.kind = WeaponKind.Hitscan; w.sound = WeaponSound.Shotgun;
                 w.damage = 14f; w.range = 28f; w.cooldown = 0.85f; w.automatic = false; w.pellets = 8; w.spread = 6.5f;
                 w.magazineSize = 5; w.ammoType = AmmoType.Shells; w.startingReserve = 10; w.reloadTime = 0.5f; w.reloadPerShell = true; w.noiseRadius = 45f;
-                w.knockback = 1.1f; w.recoil = 7f; w.shake = 0.45f; w.hitStop = 0.06f;
+                w.impactForce = 4.5f; w.knockback = 1.1f; w.recoil = 7f; w.shake = 0.45f; w.hitStop = 0.06f;
             });
             Rifle = Weapon("W_Rifle", w =>
             {
@@ -77,7 +77,7 @@ namespace Alcax.EditorTools
                 w.displayName = "Rifle"; w.kind = WeaponKind.Hitscan; w.sound = WeaponSound.Rifle;
                 w.damage = 20f; w.range = 110f; w.cooldown = 0.1f; w.automatic = true; w.pellets = 1; w.spread = 1.1f;
                 w.magazineSize = 30; w.ammoType = AmmoType.Rifle; w.startingReserve = 60; w.reloadTime = 2.1f; w.reloadPerShell = false; w.noiseRadius = 65f;
-                w.knockback = 0.6f; w.recoil = 1.15f; w.shake = 0.08f; w.hitStop = 0f;
+                w.impactForce = 9f; w.knockback = 0.6f; w.recoil = 1.15f; w.shake = 0.08f; w.hitStop = 0f;
             });
         }
 

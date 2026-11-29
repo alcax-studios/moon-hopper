@@ -37,6 +37,14 @@ namespace Alcax.Characters
         public Vector3 Velocity { get; set; }
         /// <summary>0 standing, 1 crouched.</summary>
         public float Crouch { get; set; }
+        /// <summary>Injuries (set by Limbs): a limp on a crippled leg (0..1 each), a crippled free arm hanging, a daze
+        /// (0..1), and down on the spot (both legs gone: kept crouched whatever the body asks).</summary>
+        public float LimpLeft { get; set; }
+        public float LimpRight { get; set; }
+        public bool HangLeftArm { get; set; }
+        public bool HangRightArm { get; set; }
+        public float Daze { get; set; }
+        public bool Downed { get; set; }
         /// <summary>Look here (overrides watching the player and glances).</summary>
         public Vector3? LookPoint { get; set; }
         public bool WatchPlayer { get; set; } = true;
@@ -107,6 +115,7 @@ namespace Alcax.Characters
         NavMeshAgent agent;
         readonly Foot[] feet = { new Foot { goal = AvatarIKGoal.LeftFoot }, new Foot { goal = AvatarIKGoal.RightFoot } };
         float phase, lookWeight, pelvisOffset, standRaise;
+        float limpStance;   // + the left leg is carrying a limp, - the right
         float speedParam, strideSpeed, lean, roll, yawRate, lastYaw, lastSpeed;
         float hipYaw, dirSign = 1f, crouchBlend;
         bool backward;
@@ -125,6 +134,8 @@ namespace Alcax.Characters
             anim = GetComponent<Animator>();
             agent = GetComponent<NavMeshAgent>();
             anim.applyRootMotion = false;
+            // People who can be hurt have limbs that can be crippled
+            if (GetComponent<Alcax.Combat.Health>() != null && GetComponent<Alcax.Combat.Limbs>() == null) gameObject.AddComponent<Alcax.Combat.Limbs>();
         }
 
         void Start()
@@ -230,7 +241,7 @@ namespace Alcax.Characters
         {
             if (dead) return;
             float dt = Time.deltaTime;
-            crouchBlend = Mathf.MoveTowards(crouchBlend, Mathf.Clamp01(Crouch), dt / 0.25f);
+            crouchBlend = Mathf.MoveTowards(crouchBlend, Downed ? 1f : Mathf.Clamp01(Crouch), dt / (Downed ? 0.6f : 0.25f));
             anim.SetFloat(CrouchId, Mathf.SmoothStep(0f, 1f, crouchBlend));
             UpdateHitLayer(dt);
             float prevParam = speedParam;
@@ -499,6 +510,17 @@ namespace Alcax.Characters
             // Drop the pelvis so the lower foot can reach
             pelvisOffset = Mathf.Lerp(pelvisOffset, Mathf.Max(lowest, -0.4f), dt * 8f);
             anim.bodyPosition += Vector3.up * pelvisOffset;
+            // A limp: while the bad foot carries the weight (it's the lower one) the hips sag onto it, and the body
+            // hurries off it (the dip shows how much it hurts)
+            if (LimpLeft > 0.01f || LimpRight > 0.01f)
+            {
+                float yl = anim.GetIKPosition(AvatarIKGoal.LeftFoot).y, yr = anim.GetIKPosition(AvatarIKGoal.RightFoot).y;
+                float onLeft = Mathf.Clamp01((yr - yl) / 0.06f), onRight = Mathf.Clamp01((yl - yr) / 0.06f);
+                float moving = Mathf.Clamp01(speedParam / 0.6f);
+                limpStance = Mathf.Lerp(limpStance, (onLeft * LimpLeft - onRight * LimpRight) * moving, dt * 12f);
+                anim.bodyPosition += Vector3.up * (-0.055f * Mathf.Abs(limpStance)) + transform.right * (-0.03f * limpStance);
+            }
+            else limpStance = 0f;
             if (Trace != null)
             {
                 var st = anim.GetCurrentAnimatorStateInfo(0);
@@ -893,6 +915,35 @@ namespace Alcax.Characters
             }
         }
 
+        /// <summary>What injuries do to the pose: the torso lurches over a limp, a crippled free arm hangs dead from the
+        /// shoulder, and a daze sways the body and drops the head.</summary>
+        void Injuries(Transform spine)
+        {
+            if (spine != null && Mathf.Abs(limpStance) > 0.01f)
+                spine.rotation = Quaternion.AngleAxis(limpStance * 9f, transform.forward) * spine.rotation;   // (leans over the bad leg)
+            if (HandsFree && (HangLeftArm || HangRightArm) && TorsoFrame(out var tr, out var tu, out _))
+                for (int s = 0; s < 2; s++)
+                {
+                    bool left = s == 0;
+                    if (left ? !HangLeftArm : !HangRightArm) continue;
+                    var upper = anim.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                    var fore = anim.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                    var hand = anim.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                    if (upper == null || fore == null || hand == null) continue;
+                    // Straight down at the side, a touch behind, swaying a little with the body
+                    var down = (-tu + tr * ((left ? -1f : 1f) * 0.08f) + transform.forward * (-0.06f + Mathf.Sin(Time.time * 3f + s) * 0.03f)).normalized;
+                    upper.rotation = Quaternion.FromToRotation(fore.position - upper.position, down) * upper.rotation;
+                    fore.rotation = Quaternion.FromToRotation(hand.position - fore.position, down) * fore.rotation;
+                }
+            if (Daze > 0.01f && spine != null)
+            {
+                float t = Time.time * 0.9f;
+                spine.localRotation *= Quaternion.Euler((Mathf.PerlinNoise(t, phase + 31f) - 0.5f) * 14f * Daze, 0f, (Mathf.PerlinNoise(t, phase + 37f) - 0.5f) * 16f * Daze);
+                var head = anim.GetBoneTransform(HumanBodyBones.Head);
+                if (head != null) head.rotation = Quaternion.AngleAxis(18f * Daze, transform.right) * head.rotation;   // (head hanging)
+            }
+        }
+
         void LateUpdate()
         {
             if (dead || !AnimatedThisFrame) return;   // (culled frame: the pose wasn't reset, don't stack corrections)
@@ -906,6 +957,7 @@ namespace Alcax.Characters
             if (spine != null) spine.rotation = Quaternion.AngleAxis(lean, transform.right) * Quaternion.AngleAxis(roll, transform.forward) * spine.rotation;
             Posture();
             RunArms();
+            Injuries(spine);
             var chest = anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest);
             if (chest == null) return;
             chest.localRotation *= Quaternion.Euler(Mathf.Sin(Time.time * 1.6f + phase) * 0.06f, 0f, 0f);   // barely there: the clip already breathes

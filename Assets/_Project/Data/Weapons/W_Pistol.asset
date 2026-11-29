@@ -35,6 +35,7 @@ MonoBehaviour:
   heatPerShot: 0.075
   coolRate: 0.55
   overheatTime: 1.8
+  impactForce: 8
   knockback: 0.8
   recoil: 2.2
   shake: 0.12

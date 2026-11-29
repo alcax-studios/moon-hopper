@@ -30,6 +30,14 @@ namespace Alcax.Dialogue
         [SerializeField] Vector3 homeMin, homeMax;
         [Range(0f, 1f)] [SerializeField] float homeBias = 0.85f;
 
+        /// <summary>Make this area their home (a spawned person stays around where they were put).</summary>
+        public void SetHome(Vector3 center, float radius)
+        {
+            hasHome = true;
+            homeMin = center - new Vector3(radius, 2f, radius);
+            homeMax = center + new Vector3(radius, 2f, radius);
+        }
+
         enum Activity { Deciding, Walking, Sitting, Window, Working, Railing, Chatting, Wandering, Talking, Fleeing, Cowering }
 
         NavMeshAgent agent;

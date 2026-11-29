@@ -72,6 +72,34 @@ namespace Alcax.AI
         /// <summary>Where the weapon is held (without recoil).</summary>
         public Vector3 AimHeld => aim != null ? aim.Held : transform.forward;
         public Wound Wound { get; private set; }
+
+        Limbs limbState; bool limbsHooked;
+        /// <summary>Crippled limbs (human bodies only): a leg slows and grounds them (Limbs caps the agent's speed), an
+        /// arm or a dazed head spoils their aim. Null for bodies without limbs.</summary>
+        public Limbs LimbState
+        {
+            get
+            {
+                if (!limbsHooked)
+                {
+                    limbsHooked = true;
+                    limbState = GetComponent<Limbs>();
+                    if (limbState != null) limbState.Crippled += OnCrippled;
+                }
+                return limbState;
+            }
+        }
+
+        void OnCrippled(Limb l)
+        {
+            if (IsDead) return;
+            // A shattered leg or arm, a blow to the head: they cry out, it rattles them, and the mind re-plans
+            Callouts.Say(this, l == Limb.Head ? Callout.NeedHelp : Callout.ImHit, force: true);
+            Pressure = Mathf.Clamp01(Pressure + 0.5f);
+            if (l == Limb.Head) staggerUntil = Time.time + 1.6f;
+            SoundManager.PlayAt(Sfx.NpcGrunt, EyePosition, 0.9f, 0.1f);
+            Mind.Poke(0f);
+        }
         /// <summary>-1 (shaken) to +1 (confident): the squad's mood, swung by temperament, plus how this unit is doing.</summary>
         public float Confidence { get; private set; }
         /// <summary>Confidence collapsed: running for it (recovers once far away and calmer).</summary>
@@ -1459,6 +1487,7 @@ void CheckSeenByPlayer(ICombatTarget p)
             float dirFactor = Mathf.Lerp(0.6f, 1f, (forwardness + 1f) * 0.5f);
             float stagger = Time.time < staggerUntil ? 0.35f : 1f;
             float limp = Wound == Wound.Critical ? 0.7f : Wound == Wound.Wounded ? 0.86f : 1f;
+            _ = LimbState;   // (hooks its crippling callbacks; the limbs cap the agent's speed themselves)
             float crouchSlow = crouch > 0.5f && !sneaking && !ducking ? 0.45f : 1f;
             float baseSpeed = moveSpeed;
             if (config.useMoveDoctrine)
@@ -1571,7 +1600,8 @@ void CheckSeenByPlayer(ICombatTarget p)
                             * (blindFire > 0.5f ? 2.6f : 1f)
                             * (config.useMoveDoctrine && Stamina < 0.3f ? 1f + (0.3f - Stamina) * 1.5f : 1f)
                             * (crouch > 0.5f && selfSpeed < 0.3f ? 0.8f : 1f)
-                            * woundAim;
+                            * woundAim
+                            * (LimbState != null ? LimbState.AimScale : 1f);   // (a crippled arm or a dazed head)
                 if (engaged) aim.Track(origin, target, err, Traits.skill, dt);
                 else if (attending) aim.Relax(gunGaze, dt, 3.5f);
                 else aim.Relax(scanning ? LookForward : transform.forward, dt, 3f);

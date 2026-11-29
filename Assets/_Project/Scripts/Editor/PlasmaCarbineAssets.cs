@@ -41,7 +41,7 @@ namespace Alcax.EditorTools
             w.displayName = "Plasma Carbine"; w.kind = WeaponKind.Plasma; w.sound = WeaponSound.Rifle;
             w.damage = 24f; w.range = 160f; w.cooldown = 0.13f; w.automatic = true; w.pellets = 1; w.spread = 0.55f;
             w.magazineSize = 32; w.ammoType = AmmoType.Energy; w.startingReserve = 64; w.reloadTime = 2.0f; w.reloadPerShell = false; w.noiseRadius = 55f;
-            w.knockback = 1.0f; w.recoil = 1.0f; w.shake = 0.09f; w.hitStop = 0f;
+            w.impactForce = 15f; w.knockback = 1.0f; w.recoil = 1.0f; w.shake = 0.09f; w.hitStop = 0f;
             w.boltSpeed = 120f; w.heatPerShot = 0.075f; w.coolRate = 0.55f; w.overheatTime = 1.8f;
 
             // View model: held like the rifle (grip at the hand), the model's own pivots drive the parts

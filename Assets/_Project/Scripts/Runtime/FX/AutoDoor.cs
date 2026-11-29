@@ -36,7 +36,7 @@ namespace Alcax.FX
         Transform player;
         Bounds zone;
         float t;          // 0 closed, 1 open
-        bool wantOpen;
+        bool wantOpen, actorInside;
         float lastOccupied = -100f, nextScan;
 
         public bool Locked { get => locked; set { locked = value; UpdateStatus(); } }
@@ -83,9 +83,12 @@ namespace Alcax.FX
                 var p = player.position + Vector3.up * 0.9f;
                 if (zone.Contains(p)) return true;
             }
-            if (Time.time < nextScan) return Time.time - lastOccupied < 0.12f;
+            // Scan for characters a dozen times a second and remember the answer in between (answering "occupied
+            // recently" instead refreshed itself every frame and held doors open forever)
+            if (Time.time < nextScan) return actorInside;
             nextScan = Time.time + 0.08f;
-            return Physics.OverlapBoxNonAlloc(zone.center, zone.extents, hits, Quaternion.identity, ActorMask, QueryTriggerInteraction.Ignore) > 0;
+            actorInside = Physics.OverlapBoxNonAlloc(zone.center, zone.extents, hits, Quaternion.identity, ActorMask, QueryTriggerInteraction.Ignore) > 0;
+            return actorInside;
         }
 
         void Update()

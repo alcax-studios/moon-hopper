@@ -181,12 +181,37 @@ void SpawnAmbient(bool drone)
 
         public SpawnCatalog.Entry Find(string name) => catalog != null ? catalog.Find(name) : null;
 
+        readonly List<GameObject> spawnedPeople = new List<GameObject>();
+
+        /// <summary>A resident where the player is looking: a copy of one of the map's human civilians (calm, alive),
+        /// who then lives around that spot.</summary>
+        void SpawnCivilian()
+        {
+            if (!AimSpawn(out var spot)) { Toast("NO WALKABLE GROUND WHERE YOU ARE LOOKING"); return; }
+            Alcax.Dialogue.AmbientNpc src = null;
+            int seen = 0;
+            foreach (var a in FindObjectsByType<Alcax.Dialogue.AmbientNpc>(FindObjectsInactive.Exclude))
+            {
+                if (a.GetComponent<Alcax.Characters.HumanNpcBody>() == null) continue;
+                var h = a.GetComponent<Alcax.Combat.Health>();
+                if (h != null && h.IsDead) continue;
+                if (Random.Range(0, ++seen) == 0) src = a;   // (any one of them, equally likely)
+            }
+            if (src == null) { Toast("NO CIVILIANS ON THIS MAP TO COPY"); return; }
+            var go = Instantiate(src.gameObject, spot, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            go.name = src.gameObject.name + " (spawned)";
+            go.GetComponent<Alcax.Dialogue.AmbientNpc>().SetHome(spot, 8f);
+            spawnedPeople.Add(go);
+            Toast("CIVILIAN");
+        }
+
         public Operative SpawnOne(SpawnCatalog.Entry e, Vector3 pos, Squad squad, PatrolRoute route, Faction faction)
         {
-            if (e == null || e.prefab == null || !NavMesh.SamplePosition(pos, out var hit, 4f, NavMesh.AllAreas)) return null;
+            var prefab = e?.Pick();
+            if (prefab == null || !NavMesh.SamplePosition(pos, out var hit, 4f, NavMesh.AllAreas)) return null;
             var player = PlayerTarget.Instance;
             var face = player != null ? Quaternion.LookRotation((player.Position - hit.position).Flat().normalized + Vector3.forward * 0.001f) : Quaternion.identity;
-            var go = Instantiate(e.prefab, hit.position, face, squad.transform);
+            var go = Instantiate(prefab, hit.position, face, squad.transform);
             go.name = e.archetype.displayName;
             var op = go.GetComponent<Operative>();
             op.Init(e.archetype, Config, faction, squad, route);
@@ -264,6 +289,8 @@ void SpawnAmbient(bool drone)
                 if (s == null || (security != null && s.callsign == "Security")) continue;
                 Destroy(s.gameObject);
             }
+            foreach (var p in spawnedPeople) if (p != null) Destroy(p);
+            spawnedPeople.Clear();
             Toast("CLEARED");
         }
 
@@ -378,13 +405,17 @@ void OnGUI()
             cy += 32f;
             if (Factions != null && Factions.Length > 0 && Button(x, w, $"Faction:  <color=#ffd27a>{FactionLabel}</color>", "click to cycle"))
                 factionMode = factionMode + 1 >= Factions.Length ? -1 : factionMode + 1;
-            if (units > 0)
+            // Only the human-bodied units (the primitive operatives stay out until they get human bodies too)
+            var humans = new List<SpawnCatalog.Entry>();
+            if (units > 0) foreach (var e in catalog.roster) if (e != null && e.archetype != null && e.Human) humans.Add(e);
+            if (humans.Count > 0)
             {
-                if (Button(x, w, "<b>Random unit</b>", shift ? "aware" : null)) SpawnSingle(catalog.roster[Random.Range(0, units)], shift);
-                foreach (var e in catalog.roster)
-                    if (e != null && e.archetype != null && Button(x, w, e.archetype.displayName, shift ? "aware" : null)) SpawnSingle(e, shift);
+                if (humans.Count > 1 && Button(x, w, "<b>Random unit</b>", shift ? "aware" : null)) SpawnSingle(humans[Random.Range(0, humans.Count)], shift);
+                foreach (var e in humans)
+                    if (Button(x, w, e.archetype.displayName, shift ? "aware" : null)) SpawnSingle(e, shift);
             }
-            else GUI.Label(new Rect(x, cy, w, 20), "No spawn catalog (build the AI Playground once).", noteStyle);
+            else GUI.Label(new Rect(x, cy, w, 20), "No human units in the spawn catalog (build the AI Playground once).", noteStyle);
+            if (Button(x, w, "Civilian", "a resident")) SpawnCivilian();
             if (Button(x, w, "Scanner drone", "ambient")) SpawnAmbient(true);
             if (Button(x, w, "Info robot", "ambient")) SpawnAmbient(false);
             }

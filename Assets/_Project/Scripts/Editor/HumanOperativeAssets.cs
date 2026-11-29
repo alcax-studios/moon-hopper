@@ -29,6 +29,7 @@ namespace Alcax.EditorTools
                 var p = Build("Guard", $"{Root}/Art/Models/Characters/{looks[i]}/{looks[i]}.fbx", i == 0 ? "" : (i + 1).ToString("00"));
                 if (p != null) made.Add(p.name);
             }
+            PlaygroundBuilder.HumanVariants(SpawnCatalog.Load());   // (the spawn menu offers the human bodies)
             AssetDatabase.SaveAssets();
             return string.Join(", ", made);
         }

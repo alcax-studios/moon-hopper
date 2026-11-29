@@ -15,8 +15,8 @@ MonoBehaviour:
   displayName: Guard
   maxHealth: 100
   walkSpeed: 1.45
-  runSpeed: 4.1
-  sprintSpeed: 5.3
+  runSpeed: 6.2
+  sprintSpeed: 7.2
   fitness: 1
   aggression: 0.35
   caution: 0.6

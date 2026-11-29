@@ -20,16 +20,25 @@ MonoBehaviour:
   roster:
   - archetype: {fileID: 11400000, guid: f50eec8ff395033498fd62eaadcef515, type: 2}
     prefab: {fileID: 339323421853957467, guid: 9c91235d6c20d7d47a415bfefefb82b8, type: 3}
+    variants: []
   - archetype: {fileID: 11400000, guid: 4291d5bbaacd4d74b9ea48e930bb2fae, type: 2}
     prefab: {fileID: 8111885834732889966, guid: 03d062817779f1c44b061d6a2f135043, type: 3}
+    variants: []
   - archetype: {fileID: 11400000, guid: 2fc538bcb4f0b5840a83f0e2c10ace52, type: 2}
     prefab: {fileID: 5818808699433380294, guid: 98736ffea44f3d44f888fc1259a81c49, type: 3}
+    variants: []
   - archetype: {fileID: 11400000, guid: bf5d025a743e58047b871199c8243da6, type: 2}
     prefab: {fileID: 3908751376283007114, guid: 165246dbcbf1d8a4a9c493726645b849, type: 3}
+    variants: []
   - archetype: {fileID: 11400000, guid: 5cdba1059dddc364c9d8cf551b0e0490, type: 2}
     prefab: {fileID: 7014636186810627581, guid: 4d34ac98ad6814246a7de76585045710, type: 3}
+    variants:
+    - {fileID: 1402827242986802994, guid: b1b0d0755c4130a4793929d492664bba, type: 3}
+    - {fileID: 3106720782315310529, guid: 97d79804dc432a54ea912412e6e24c7e, type: 3}
+    - {fileID: 4201468493388650059, guid: 227135806b0d7e742b0ec4e8e3a636cc, type: 3}
   - archetype: {fileID: 11400000, guid: b46d27b7b871913408a4845210a1d397, type: 2}
     prefab: {fileID: 4578977649002707975, guid: bab7ecda183555542a7049411792fbd1, type: 3}
+    variants: []
   presets:
   - label: Patrol (unaware, 2)
     names: []

@@ -154,16 +154,22 @@ namespace Alcax.AI
                     h.TakeDamage(new DamageInfo
                     {
                         Amount = a.damage * glassMul * (zone != null ? zone.damageMultiplier : 1f),
-                        Point = hit.point, Direction = dir, Knockback = 0.5f, Headshot = zone != null && zone.isHead, Source = op.gameObject,
+                        Point = hit.point, Direction = dir, Knockback = 0.5f, Headshot = zone != null && zone.isHead, Source = op.gameObject, Collider = hit.collider,
                     });
                     FXManager.Blood(hit.point, hit.normal, 8);
                     SoundManager.PlayAt(Sfx.BodyHit, hit.point, 0.7f);
                     var victim = h.GetComponent<Operative>();
                     if (victim != null && op.IsHostile(victim)) op.OnHitPlayer();   // a hit on the target counts the same, whoever it is
                 }
+                else if (h != null && !glassStop)
+                {
+                    var zone = hit.collider.GetComponent<HitZone>();
+                    h.HitCorpse(new DamageInfo { Amount = a.damage * glassMul * (zone != null ? zone.damageMultiplier : 1f), Point = hit.point, Direction = dir, Knockback = 0.5f, Source = op.gameObject, Collider = hit.collider });
+                }
                 else if (!glassStop)
                 {
                     FXManager.Dust(hit.point, hit.normal, 6);
+                    ShotTargets.Notify(hit.collider, hit.point, hit.normal, dir, a.damage * glassMul);
                     if (Random.value < 0.35f) Hearing.Emit(hit.point, 6f, NoiseKind.Impact, op.gameObject);
                 }
             }

@@ -16,6 +16,15 @@ namespace Alcax.AI
         {
             public EnemyArchetype archetype;
             public GameObject prefab;
+            [Tooltip("Human bodies for this archetype (one picked at random per spawn). Entries without any are the old primitive operatives, left out of the spawn menu.")]
+            public GameObject[] variants;
+            public bool Human => variants != null && variants.Length > 0;
+            public GameObject Pick()
+            {
+                if (!Human) return prefab;
+                var v = variants[UnityEngine.Random.Range(0, variants.Length)];
+                return v != null ? v : prefab;
+            }
         }
 
         [Serializable]

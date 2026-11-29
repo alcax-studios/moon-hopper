@@ -16,6 +16,10 @@ namespace Alcax.EditorTools
 
         public static Texture2D ConcreteA, ConcreteN, ConcreteM, ConcreteAO;   // Poly Haven concrete_slab_wall_02 (CC0)
         public static Texture2D PanelsA, PanelsN, PanelsM, PanelsAO;           // Poly Haven concrete_panels (CC0)
+        // Room 1202 (Poly Haven, CC0): oak floor boards, oak veneer; linen, velvet, limestone, tiles, plaster (greyscale, tinted by the palette)
+        public static Texture2D HFloorA, HFloorN, HFloorM, HFloorAO, HOakA, HOakN, HOakM, HOakAO, HLinenA, HLinenN, HLinenM, HLinenAO,
+            HVelvetA, HVelvetN, HVelvetM, HVelvetAO, HStoneA, HStoneN, HStoneM, HStoneAO, HTileA, HTileN, HTileM, HTileAO, HPlasterA, HPlasterN, HPlasterM, HPlasterAO,
+            HSlabA, HSlabN, HSlabM, HSlabAO;   // (a seamless honed slab for furniture stone: the limestone scan is a wall of blocks)
         public static Texture2D Blade;
         public static Texture2D FloorA, FloorN, FloorM;
         public static Texture2D MetalA, MetalN, MetalM;
@@ -30,6 +34,14 @@ namespace Alcax.EditorTools
             BuildUtil.EnsureFolder(Dir);
             (ConcreteA, ConcreteN, ConcreteM, ConcreteAO) = ImportScan("concrete_slab_wall_02");
             (PanelsA, PanelsN, PanelsM, PanelsAO) = ImportScan("concrete_panels");
+            (HFloorA, HFloorN, HFloorM, HFloorAO) = ImportScan("laminate_floor_02");
+            (HOakA, HOakN, HOakM, HOakAO) = ImportScan("oak_veneer_01");
+            (HLinenA, HLinenN, HLinenM, HLinenAO) = ImportScan("rough_linen"); HLinenA = Greyscale("rough_linen", HLinenA);
+            (HVelvetA, HVelvetN, HVelvetM, HVelvetAO) = ImportScan("velour_velvet"); HVelvetA = Greyscale("velour_velvet", HVelvetA);
+            (HStoneA, HStoneN, HStoneM, HStoneAO) = ImportScan("marble_01"); HStoneA = Greyscale("marble_01", HStoneA);
+            (HTileA, HTileN, HTileM, HTileAO) = ImportScan("interior_tiles"); HTileA = Greyscale("interior_tiles", HTileA);
+            (HPlasterA, HPlasterN, HPlasterM, HPlasterAO) = ImportScan("white_plaster_02"); HPlasterA = Greyscale("white_plaster_02", HPlasterA, 0.3f);
+            (HSlabA, HSlabN, HSlabM, HSlabAO) = ImportScan("smooth_concrete_floor"); HSlabA = Greyscale("smooth_concrete_floor", HSlabA, 0.45f);
             Blade = BuildBlade();
             (AndoWallA, AndoWallN, AndoWallM) = BuildAndo("AndoWall", Palette.StConcreteTint, 0.016f, 1.6f, 0);
             (AndoFloorA, AndoFloorN, AndoFloorM) = BuildAndo("AndoFloor", Palette.StConcreteFloor, 0.011f, 0.6f, 7);
@@ -201,6 +213,32 @@ namespace Alcax.EditorTools
         }
 
         static Color Mask(float metallic, float smoothness) => new Color(metallic, 0f, 0f, smoothness);
+
+        /// <summary>
+        /// A neutral copy of a coloured scan (the fabrics come dyed: blue linen, red velvet): luminance only,
+        /// normalised to a light mid grey so the material's palette tint sets the colour.
+        /// </summary>
+        static Texture2D Greyscale(string id, Texture2D src, float contrast = 1f)
+        {
+            var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(src, rt);
+            var prev = RenderTexture.active; RenderTexture.active = rt;
+            var tmp = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false, false);
+            tmp.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tmp.Apply();
+            RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+            var px = tmp.GetPixels(); Object.DestroyImmediate(tmp);
+            float mean = 0f;
+            for (int i = 0; i < px.Length; i++) mean += px[i].r * 0.2126f + px[i].g * 0.7152f + px[i].b * 0.0722f;
+            mean /= Mathf.Max(1, px.Length);
+            float k = 0.78f / Mathf.Max(0.05f, mean);
+            for (int i = 0; i < px.Length; i++)
+            {
+                float l = (px[i].r * 0.2126f + px[i].g * 0.7152f + px[i].b * 0.0722f) * k;
+                l = Mathf.Clamp01(0.78f + (l - 0.78f) * contrast);   // (contrast < 1: a smoother surface, e.g. a finished ceiling)
+                px[i] = new Color(l, l, l, 1f);
+            }
+            return Save($"T_{id}_Grey", px, src.width, src.height, Kind.Color);
+        }
 
         // ---------- Materials ----------
 

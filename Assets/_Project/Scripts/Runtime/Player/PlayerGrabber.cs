@@ -15,7 +15,7 @@ namespace Alcax.Player
     public class PlayerGrabber : MonoBehaviour
     {
         public static PlayerGrabber Instance { get; private set; }
-        public static bool Holding => Instance != null && Instance.body != null;
+        public static bool Holding => Instance != null && (Instance.body != null || Instance.cloth != null);
         /// <summary>When the last object was let go (the click that throws shouldn't also fire the gun).</summary>
         public static float LastRelease = -10f;
 
@@ -28,12 +28,14 @@ namespace Alcax.Player
         CharacterController cc;
         Rigidbody body;
         Grabbable grab;
+        Alcax.FX.CurtainCloth cloth;   // or fabric held at a point (a curtain)
+        Vector3 lastHand, handVel;
         Vector3 localPoint;
         float holdDist, savedDamping, savedAngular;
         bool heavy;
         readonly List<Collider> ignored = new List<Collider>();
 
-        public string HeldLabel => grab != null ? grab.Label : "";
+        public string HeldLabel => cloth != null ? "CURTAIN" : grab != null ? grab.Label : "";
 
         void Awake()
         {
@@ -64,8 +66,29 @@ namespace Alcax.Player
             return true;
         }
 
+        /// <summary>Take hold of fabric at a point (hold E on a curtain): that point follows the hand.</summary>
+        public bool GrabCloth(Alcax.FX.CurtainCloth c, int vertex, Vector3 at)
+        {
+            if (c == null || body != null) return false;
+            if (cam == null) cam = Camera.main;
+            cloth = c;
+            holdDist = Mathf.Clamp(Vector3.Distance(cam.transform.position, at), 0.6f, 2.2f);
+            lastHand = Hand(); handVel = Vector3.zero;
+            c.BeginGrab(vertex, lastHand);
+            return true;
+        }
+
+        Vector3 Hand() => cam.transform.position + cam.transform.forward * holdDist;
+
         public void Release(Vector3 throwVelocity = default)
         {
+            if (cloth != null)
+            {
+                LastRelease = Time.time;
+                cloth.EndGrab(throwVelocity != Vector3.zero ? throwVelocity : handVel);
+                cloth = null;
+                return;
+            }
             if (body == null) return;
             LastRelease = Time.time;
             body.linearDamping = savedDamping;
@@ -87,6 +110,18 @@ namespace Alcax.Player
 
         void Update()
         {
+            if (cloth != null)
+            {
+                // The held point follows the hand; pulled past what the fabric reaches, it slips from your grip
+                var hand = Hand();
+                if (Time.deltaTime > 0f) handVel = Vector3.Lerp(handVel, (hand - lastHand) / Time.deltaTime, 0.3f);
+                lastHand = hand;
+                cloth.SetGrabTarget(hand);
+                if (cloth.Slipped || !cloth.isActiveAndEnabled) { Release(); return; }
+                var m = Mouse.current;
+                if (m != null && m.leftButton.wasPressedThisFrame) Release(cam.transform.forward * 3f);   // (a flick)
+                return;
+            }
             if (body == null) return;
             var mouse = Mouse.current;
             if (mouse != null && mouse.leftButton.wasPressedThisFrame)

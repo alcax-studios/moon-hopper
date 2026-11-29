@@ -165,18 +165,23 @@ namespace Alcax.Player
             AdminSettings.AddAmmoRequested -= AddAdminAmmo;
         }
 
-        /// <summary>Admin: give every weapon in the loot table, keeping the current one equipped.</summary>
+        /// <summary>
+        /// Admin: every weapon, guns first and then melee, from hotbar slot 2 on: slot 1 stays empty (bare hands)
+        /// and nothing is put into your hands, so you don't spawn holding a bat. Each gun comes with four
+        /// magazines' worth of ammo in reserve.
+        /// </summary>
         void GiveAll()
         {
-            if (inv == null) return;
-            if (allWeapons != null)
-                foreach (var w in allWeapons)
-                {
-                    var def = ItemDatabase.ForWeapon(w);
-                    if (w != null && w != fists && def != null && inv.Count(def) == 0) inv.Add(def, 1, quiet: true);
-                    // ...with ammo to go with it: four magazines' worth in reserve
-                    if (w != null && w.IsGun && w.ammoType != AmmoType.None) AddAmmo(w.ammoType, Mathf.Max(1, w.magazineSize) * 4);
-                }
+            if (inv == null || allWeapons == null) return;
+            var order = new List<WeaponData>();
+            foreach (var w in allWeapons) if (w != null && w != fists && w.IsGun) order.Add(w);
+            foreach (var w in allWeapons) if (w != null && w != fists && !w.IsGun) order.Add(w);
+            foreach (var w in order)
+            {
+                var def = ItemDatabase.ForWeapon(w);
+                if (def != null && inv.Count(def) == 0) inv.Add(def, 1, quiet: true, hotbarFrom: 1, select: false);
+                if (w.IsGun && w.ammoType != AmmoType.None) AddAmmo(w.ammoType, Mathf.Max(1, w.magazineSize) * 4);
+            }
         }
 
         void AddAdminAmmo()
@@ -464,6 +469,7 @@ namespace Alcax.Player
                     Direction = dir,
                     Knockback = data.knockback,
                     Source = gameObject,
+                    Collider = col,
                 });
                 FXManager.Blood(point, -fwd + dir * 0.3f, 12);
                 anyKill |= h.IsDead;
@@ -484,9 +490,16 @@ namespace Alcax.Player
             }
             else if (Physics.Raycast(origin, fwd, out var env, data.range, hitMask, QueryTriggerInteraction.Ignore))
             {
+                // Glass takes a swing like a round (harder: a bat through a window)
+                if (env.collider.TryGetComponent<GlassPane>(out var swungPane)) swungPane.OnBulletHit(env.point, env.normal, fwd, data.damage * 1.5f, out _);
+                var body = env.collider.GetComponentInParent<Health>();
+                if (body != null && body.IsDead) body.HitCorpse(new DamageInfo { Amount = data.damage, Point = env.point, Direction = fwd, Knockback = data.knockback, Source = gameObject, Collider = env.collider });
                 FXManager.Dust(env.point, env.normal, 6);
+                ShotTargets.Notify(env.collider, env.point, env.normal, fwd, data.damage);
+                Impact.Push(env.rigidbody, fwd, env.point, data.impactForce);   // (a swing knocks loose things)
                 SoundManager.PlayAt(Sfx.Punch, env.point, 0.4f);
             }
+            else Impact.Along(origin, fwd, data.range, data.impactForce);   // a swing through cloth pushes it
         }
 
         void FireHitscan(Owned o)
@@ -499,7 +512,7 @@ namespace Alcax.Player
             Vector3 muzzle = o.Muzzle != null ? o.Muzzle.position : origin + cam.forward * 0.6f;
             float spreadDeg = (data.spread + spreadBloom * 2.5f) * Mathf.Lerp(1f, 0.35f, aim);
 
-            var damageByTarget = new Dictionary<Health, (float dmg, Vector3 point, Vector3 dir, bool head)>();
+            var damageByTarget = new Dictionary<Health, (float dmg, Vector3 point, Vector3 dir, bool head, Collider col)>();
             for (int i = 0; i < data.pellets; i++)
             {
                 Vector2 r = UnityEngine.Random.insideUnitCircle * Mathf.Tan(spreadDeg * Mathf.Deg2Rad);
@@ -528,16 +541,28 @@ namespace Alcax.Player
                         float dmg = data.damage * glassMul * (zone != null ? zone.damageMultiplier : 1f);
                         bool head = zone != null && zone.isHead;
                         if (damageByTarget.TryGetValue(h, out var acc))
-                            damageByTarget[h] = (acc.dmg + dmg, acc.point, acc.dir, acc.head || head);
+                            damageByTarget[h] = (acc.dmg + dmg, acc.point, acc.dir, acc.head || head, acc.col);
                         else
-                            damageByTarget[h] = (dmg, hit.point, dir, head);
+                            damageByTarget[h] = (dmg, hit.point, dir, head, hit.collider);
                         FXManager.Blood(hit.point, hit.normal, data.pellets > 1 ? 5 : 12);
+                    }
+                    else if (h != null && h != controller.Health)
+                    {
+                        // A body: no damage left to do, but it bleeds, takes the push, and can come apart
+                        var zone = hit.collider.GetComponent<HitZone>();
+                        h.HitCorpse(new DamageInfo { Amount = data.damage * glassMul * (zone != null ? zone.damageMultiplier : 1f), Point = hit.point, Direction = dir, Knockback = data.knockback, Headshot = zone != null && zone.isHead, Source = gameObject, Collider = hit.collider });
+                        FXManager.Blood(hit.point, hit.normal, data.pellets > 1 ? 4 : 8);
+                        Impact.Push(hit.rigidbody, dir, hit.point, data.impactForce * glassMul);
                     }
                     else
                     {
                         FXManager.Dust(hit.point, hit.normal, data.pellets > 1 ? 3 : 8);
+                        ShotTargets.Notify(hit.collider, hit.point, hit.normal, dir, data.damage * glassMul);   // (a screen, a panel)
+                        // Loose things take the round: a push at the point of impact (props swing, slide, tip)
+                        Impact.Push(hit.rigidbody, dir, hit.point, data.impactForce * glassMul);
                     }
                 }
+                Impact.Along(origin, dir, Vector3.Distance(origin, end), data.impactForce * glassMul);   // cloth it passed through
                 FXManager.Tracer(muzzle, end);
             }
 
@@ -553,6 +578,7 @@ namespace Alcax.Player
                     Knockback = data.knockback,
                     Headshot = v.head,
                     Source = gameObject,
+                    Collider = v.col,
                 });
                 anyHit = true;
                 anyKill |= kv.Key.IsDead;
@@ -604,7 +630,7 @@ namespace Alcax.Player
             PlasmaBolt.Fire(new PlasmaBolt.Shot
             {
                 origin = cam.position, dir = dir, muzzle = muzzle,
-                speed = data.boltSpeed, range = data.range, damage = data.damage, knockback = data.knockback,
+                speed = data.boltSpeed, range = data.range, damage = data.damage, knockback = data.knockback, impact = data.impactForce,
                 mask = hitMask, source = gameObject, ignore = controller.Health,
                 onHit = (h, killed, head) =>
                 {
